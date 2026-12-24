@@ -70,7 +70,7 @@ export function PlanClient({ plan }: { plan: Plan }) {
       <div className="mt-8 grid gap-8 lg:grid-cols-[16rem_1fr] lg:gap-12">
         {/* Day summary */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
-          <p className="display text-7xl">Day {currentDay.day_number}</p>
+          <p key={currentDay.id} className="tick display text-7xl">Day {currentDay.day_number}</p>
           <dl className="mt-5 divide-y divide-line border-y border-line font-mono text-sm tabular-nums">
             {[
               ["Calories", `${currentDay.total_calories} kcal`],
@@ -87,7 +87,7 @@ export function PlanClient({ plan }: { plan: Plan }) {
         </aside>
 
         {/* Meals */}
-        <div className="flex flex-col gap-4">
+        <div key={currentDay.id} className="tick flex flex-col gap-4">
           {mealOrder.map((meta) => {
             const meal = currentDay.meals.find((m) => m.meal_type === meta.type);
             if (!meal) return null;
@@ -101,12 +101,12 @@ export function PlanClient({ plan }: { plan: Plan }) {
                   <div className="flex items-start gap-4 p-5">
                     <div className="min-w-0 flex-1">
                       <h3 className="display text-[1.9rem]">{meal.name}</h3>
-                      <p className="mt-2 line-clamp-2 text-ink-2 group-open:line-clamp-none">{meal.description}</p>
+                      <p className="mt-2 text-ink-2">{meal.description}</p>
                       <p className="mt-3 font-mono text-sm tabular-nums text-ink-2">
                         {[meal.protein && `${meal.protein} P`, meal.carbs && `${meal.carbs} C`, meal.fat && `${meal.fat} F`].filter(Boolean).join(" / ")}
                       </p>
                     </div>
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-line transition-transform group-open:rotate-180">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--tint)] transition-transform group-open:rotate-180">
                       <ChevronDown className="size-4" />
                       <span className="sr-only">Show recipe</span>
                     </span>

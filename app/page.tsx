@@ -1,9 +1,21 @@
 import { Metadata } from 'next';
 import { HomeClient } from './HomeClient';
 
+const description =
+  "Free AI meal planner: enter your goal, diet and allergies and get a personalized 7-day meal plan with calories, macros, recipes and a grocery list.";
+
 export const metadata: Metadata = {
-  description: "Get a 7-day meal plan tailored to your unique body metrics, allergies, and goals. Powered by advanced AI for precision nutrition.",
-  openGraph: { type: "website", siteName: "WellNourish AI", url: "https://wellnourishai.ashutoshswamy.in", title: "WellNourish AI | Your Personal AI Nutritionist", description: "Get hyper-personalized 7-day meal plans and grocery lists tailored to your unique body metrics and dietary goals.", images: ["/og-image.jpg"] },
+  title: { absolute: "Free AI Meal Planner with Grocery List | WellNourish AI" },
+  description,
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    siteName: "WellNourish AI",
+    url: "https://wellnourishai.ashutoshswamy.in",
+    title: "Free AI Meal Planner with Grocery List | WellNourish AI",
+    description,
+    images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "WellNourish AI, a free AI meal planner" }],
+  },
   alternates: {
     canonical: "https://wellnourishai.ashutoshswamy.in",
   },
@@ -42,9 +54,9 @@ export default function Home() {
         "@type": "WebApplication",
         "name": "WellNourish AI",
         "url": url,
-        "description": "AI-powered personalized nutritionist and meal planner.",
+        "description": description,
         "applicationCategory": "HealthApplication",
-        "operatingSystem": "All",
+        "operatingSystem": "Any (web browser)",
         "image": `${url}/og-image.jpg`,
         "publisher": { "@id": `${url}/#org` },
         "offers": {

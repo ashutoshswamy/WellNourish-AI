@@ -164,7 +164,7 @@ A cool-grey rack and aubergine ink as the calm ground, tomato as the single acti
 ### Hierarchy
 - **Display** (800, clamp(3.25rem, 8vw, 7.5rem), 0.95): hero headline and closing packet; letter-spacing -0.035em.
 - **Headline** (800, clamp(2.75rem, 6vw, 5rem), 0.95): section titles.
-- **Title** (800, 1.9rem to 2.25rem, 0.95): meal names, packet titles, big per-packet numbers (kcal clamp(4.75rem, 13vw, 7rem)).
+- **Title** (800, 1.9rem to 2.25rem, 0.95): meal names, packet titles, big per-packet numbers (kcal clamp(3.25rem, 25cqw, 7rem)).
 - **Body** (400, 0.9375rem to 1.125rem, 1.5 to 1.6): reading text, capped around 28rem to 36rem in packets.
 - **Label** (700, 0.6875rem, +0.09em, uppercase): net-weight style data labels such as macro names, units, meal type and time.
 
@@ -197,13 +197,13 @@ Pills (999px) for buttons, choices, avoid toggles, chips and the contains print.
 ### Buttons
 - **Shape:** full pill, 48px high, 24px side padding, 700 weight 15px.
 - **Primary:** tomato field, white text (dark text in dark mode), faint tomato glow; hover darkens and lifts 2px; active scales to 0.97.
-- **Secondary:** 2px aubergine outline, transparent; hover fills with ink and flips text to the rack colour.
+- **Secondary:** 10% ink tint fill, no outline; hover fills with ink and flips text to the rack colour.
 - **Disabled:** 55% opacity, not-allowed cursor.
 
 ### Chips
-- **Choice:** pill with 2px line border, 44px min height; selected is solid ink with rack text. Day tabs instead fill with their day variety and its foreground.
+- **Choice:** borderless pill with 10% ink tint fill, 44px min height; selected is solid ink with rack text. Day tabs instead fill with their day variety and its foreground.
 - **Avoid:** 44px pill with a pictogram; avoided state goes solid ink and the label is struck through.
-- **Contains:** small 2px-outlined pill in ink-3; when true it fills solid ink.
+- **Contains:** small tinted pill in ink-2; when true it fills solid ink.
 
 ### Cards / Containers
 - **Corner Style:** 18px.
@@ -237,6 +237,7 @@ A 28 by 36px tomato mini packet with a ridge and one cream seed, beside the word
 - **Do** show figures in Bricolage 800 with tabular numerals.
 - **Do** keep the focus ring: 3px aubergine outline with a 3px offset.
 - **Do** honour reduced motion; motion is skipped and content stays visible.
+- **Do** keep motion in native CSS (globals.css, "Motion"): the seven-packet fan is the one pinned scroll scene; scroll effects move or clip, never fade.
 
 ### Don't:
 - **Don't** introduce a third font family or a monospace face.

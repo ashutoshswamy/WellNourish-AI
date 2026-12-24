@@ -179,7 +179,7 @@ export function ShoppingListClient({
                   >
                     {pendingIds.has(item.id) ? <Loader2 className="size-3.5 animate-spin" /> : item.is_checked && <Check className="size-3.5" strokeWidth={3} />}
                   </span>
-                  <span className={`min-w-0 flex-1 truncate font-mono text-[0.9rem] ${item.is_checked ? "text-ink-3 line-through" : ""}`}>
+                  <span className={`min-w-0 flex-1 font-mono text-[0.9rem] ${item.is_checked ? "text-ink-3 line-through" : ""}`}>
                     {item.item_name}
                   </span>
                   {item.amount && <span className="shrink-0 font-mono text-sm text-ink-3">{item.amount}</span>}

@@ -72,7 +72,7 @@ export default async function HistoryPage({
                   {format(new Date(plan.created_at), "d MMM yyyy")}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium group-hover:underline">{plan.title || "Weekly meal plan"}</span>
+                  <span className="block font-medium group-hover:underline">{plan.title || "Weekly meal plan"}</span>
                   <span className="block font-mono text-xs tabular-nums text-ink-3 sm:hidden">
                     {format(new Date(plan.created_at), "d MMM yyyy")}
                   </span>

@@ -13,8 +13,8 @@ const dmSans = DM_Sans({ subsets: ["latin"], axes: ["opsz"], variable: "--font-d
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#e8ecee" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0d0f" },
+    { media: "(prefers-color-scheme: light)", color: "#f3f3f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#120f1a" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -23,11 +23,10 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL("https://wellnourishai.ashutoshswamy.in"),
   title: {
-    default: "WellNourish AI | Personalized AI Nutritionist & Meal Planner",
+    default: "Free AI Meal Planner with Grocery List | WellNourish AI",
     template: "%s | WellNourish AI",
   },
-  description: "Share your goals, allergies, and lifestyle. Our AI analyzes your unique profile and generates a hyper-personalized 7-day meal plan, down to the grocery list.",
-  keywords: ["AI Nutritionist", "Meal Planner", "Personalized Nutrition", "Healthy Eating", "Meal Prep", "Dietary Assistant", "WellNourish AI", "Custom Diet Plan"],
+  description: "Free AI meal planner: enter your goal, diet and allergies and get a personalized 7-day meal plan with calories, macros, recipes and a grocery list.",
   authors: [{ name: "WellNourish AI Team" }],
   creator: "WellNourish AI",
   publisher: "WellNourish AI",
@@ -48,8 +47,8 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     siteName: "WellNourish AI",
-    title: "WellNourish AI | Your Personal AI Nutritionist",
-    description: "Get hyper-personalized 7-day meal plans and grocery lists tailored to your unique body metrics and dietary goals.",
+    title: "Free AI Meal Planner with Grocery List | WellNourish AI",
+    description: "Free AI meal planner: enter your goal, diet and allergies and get a personalized 7-day meal plan with calories, macros, recipes and a grocery list.",
     images: [
       {
         url: "/og-image.jpg",
@@ -59,13 +58,8 @@ export const metadata: Metadata = {
       },
     ],
   },
-  twitter: {
-    card: "summary_large_image",
-    title: "WellNourish AI | Your Personal AI Nutritionist",
-    description: "Hyper-personalized 7-day meal plans and grocery lists tailored specifically to you.",
-    creator: "@ashutoshswamy_",
-    images: ["/og-image.jpg"],
-  },
+  // Title, description and image fall back to each page's openGraph values
+  twitter: { card: "summary_large_image", creator: "@ashutoshswamy_" },
   robots: {
     index: true,
     follow: true,

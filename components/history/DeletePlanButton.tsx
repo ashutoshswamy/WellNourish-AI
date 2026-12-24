@@ -73,7 +73,7 @@ export default function DeletePlanButton({ planId }: DeletePlanButtonProps) {
         <Trash2 className="size-4" />
       )}
       {status === "confirming" && <span>Delete?</span>}
-      {status === "error" && <span className="max-w-[9rem] truncate">{errorMessage}</span>}
+      {status === "error" && <span className="max-w-[12rem]">{errorMessage}</span>}
     </button>
   );
 }

@@ -24,6 +24,7 @@
   --accent-hover: #bd2f18;
   --on-accent: #ffffff;
   --danger: #b4231a;
+  --tint: color-mix(in srgb, var(--ink) 10%, transparent); /* quiet control fill, follows the theme's ink */
   --danger-soft: #fbe4e1;
 
   /* Printed packet colours, each with the text colour that reads on it */
@@ -142,6 +143,7 @@ summary,
 body {
   background: var(--paper);
   color: var(--ink);
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -223,7 +225,7 @@ p {
     transform: translateY(-2px);
   }
   .btn-secondary {
-    border: 2px solid var(--ink);
+    background: var(--tint);
     color: var(--ink);
   }
   .btn-secondary:hover:not(:disabled) {
@@ -277,25 +279,23 @@ p {
     min-height: 2.75rem;
     padding: 0.5rem 1.1rem;
     border-radius: 999px;
-    border: 2px solid var(--line);
+    background: var(--tint);
     font-size: 0.875rem;
     font-weight: 700;
     color: var(--ink-2);
-    transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    transition: background-color 0.15s, color 0.15s;
   }
   .choice:hover {
-    border-color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
     color: var(--ink);
   }
   .choice[aria-pressed="true"],
   .choice[aria-selected="true"] {
     background: var(--ink);
-    border-color: var(--ink);
     color: var(--paper);
   }
   .choice[data-day][aria-selected="true"] {
     background: var(--pk);
-    border-color: var(--pk);
     color: var(--pk-fg);
   }
 
@@ -313,7 +313,7 @@ p {
   /* Packet front: a colour-drenched field. --pk / --pk-fg pick the variety. */
   .packet {
     position: relative;
-    overflow: hidden;
+    overflow: clip; /* not hidden: that makes a scroll container and captures view() timelines inside */
     background: var(--pk, var(--c-tomato));
     color: var(--pk-fg, var(--c-tomato-fg));
     border-radius: 18px;
@@ -381,23 +381,21 @@ p {
     gap: 0.5rem;
     min-height: 2.75rem;
     padding: 0.4rem 1rem 0.4rem 0.75rem;
-    border: 2px solid var(--line);
     border-radius: 999px;
-    background: var(--surface);
+    background: var(--tint);
     color: var(--ink);
     font-size: 0.875rem;
     font-weight: 700;
-    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s, border-color 0.2s, color 0.2s;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s, color 0.2s;
   }
   .avoid:hover {
-    border-color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
   }
   .avoid:active {
     transform: scale(0.95);
   }
   .avoid[aria-pressed="true"] {
     background: var(--ink);
-    border-color: var(--ink);
     color: var(--paper);
   }
   .avoid[aria-pressed="true"] span:last-child {
@@ -416,14 +414,13 @@ p {
     align-items: center;
     gap: 0.35rem;
     padding: 0.25rem 0.7rem;
-    border: 2px solid var(--line);
     border-radius: 999px;
+    background: var(--tint);
     font-size: 0.75rem;
     font-weight: 700;
-    color: var(--ink-3);
+    color: var(--ink-2);
   }
   .contains[data-contains="true"] {
-    border-color: var(--ink);
     background: var(--ink);
     color: var(--paper);
   }
@@ -435,6 +432,152 @@ p {
     mask:
       radial-gradient(circle at 50% 0, transparent calc(var(--notch) / 2), #000 calc(var(--notch) / 2 + 0.5px)) top / var(--notch) 51% repeat-x,
       radial-gradient(circle at 50% 100%, transparent calc(var(--notch) / 2), #000 calc(var(--notch) / 2 + 0.5px)) bottom / var(--notch) 51% repeat-x;
+  }
+}
+
+/*
+  Motion. Native CSS only: load keyframes plus scroll-driven timelines.
+  Every rule animates FROM an offset TO the element's normal style, so without support
+  (or with reduced motion) the page is simply the finished layout. Scroll effects never
+  touch opacity, so nothing can get stuck half-faded.
+*/
+.fan-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(2.5rem, 7vh, 5rem);
+}
+.fan-cards {
+  display: grid;
+  justify-items: center;
+  padding-bottom: 5rem; /* room for the arc: outer cards sit lower */
+}
+.fan-cards > li {
+  --step: 10.5vw;
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  width: clamp(6.5rem, 17vw, 11rem);
+  aspect-ratio: 5 / 8;
+  padding: 1.75rem 0.75rem 1rem;
+  translate: calc(var(--d) * var(--step)) calc(var(--lift) * var(--lift) * 0.5rem);
+  rotate: calc(var(--d) * 4deg);
+}
+/* From here the cards sit side by side, so the dinner names (shown at lg) are never covered */
+@media (min-width: 64rem) {
+  .fan-cards > li {
+    width: min(12.5vw, 10.25rem);
+    --step: calc(min(12.5vw, 10.25rem) + 0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .word {
+    animation: word-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 50ms) backwards;
+  }
+  .rise {
+    animation: rise-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .rise ~ .rise {
+    animation-delay: 80ms;
+  }
+  .tick {
+    animation: tick-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .flip {
+    animation: flip-in 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @supports (animation-timeline: view()) and (animation-range: entry) {
+    .hero {
+      animation: hero-out linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+    .reveal {
+      animation: slide-up ease-out backwards;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+    .reveal.packet {
+      animation-name: packet-up;
+    }
+    .print {
+      animation: print-out linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%; /* done before the list is read */
+    }
+
+    /* The section is tall, its stage pins under the 4rem nav, and scroll deals the cards.
+       Skipped on short screens, where the stage would not fit. */
+    @media (min-height: 38rem) {
+      .fan {
+        height: 240vh;
+        view-timeline: --fan block;
+      }
+      .fan-stage {
+        position: sticky;
+        top: 4rem;
+        height: calc(100svh - 4rem);
+      }
+      .fan-cards > li {
+        animation: deal ease-in-out both;
+        animation-timeline: --fan;
+        animation-range: contain 0% contain 75%;
+      }
+    }
+  }
+}
+@keyframes word-in {
+  from {
+    transform: translateY(140%);
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+@keyframes tick-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}
+@keyframes flip-in {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) rotateY(-50deg);
+  }
+}
+@keyframes hero-out {
+  to {
+    transform: perspective(1400px) rotateX(6deg) scale(0.92);
+  }
+}
+@keyframes slide-up {
+  from {
+    transform: translateY(3rem);
+  }
+}
+@keyframes packet-up {
+  from {
+    transform: translateY(7rem) rotate(4deg);
+  }
+}
+@keyframes print-out {
+  from {
+    clip-path: inset(0 0 85% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes deal {
+  from {
+    translate: 0 0;
+    rotate: calc(var(--d) * 1deg);
   }
 }
 

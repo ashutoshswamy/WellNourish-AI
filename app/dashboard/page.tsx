@@ -174,7 +174,7 @@ export default async function Dashboard() {
                   <li key={plan.id}>
                     <Link href={`/plan?id=${plan.id}`} className="group flex items-center justify-between gap-4 py-3.5">
                       <span className="min-w-0">
-                        <span className="block truncate font-medium group-hover:underline">{plan.title || "Weekly meal plan"}</span>
+                        <span className="block font-medium group-hover:underline">{plan.title || "Weekly meal plan"}</span>
                         <span className="text-sm text-ink-3">{fmtDate(plan.created_at)}</span>
                       </span>
                       {plan.status === "active" && (

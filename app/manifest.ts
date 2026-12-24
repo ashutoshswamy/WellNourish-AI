@@ -4,11 +4,11 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'WellNourish AI',
     short_name: 'WellNourish',
-    description: 'Your Personal AI Nutritionist and Meal Planner',
+    description: 'Free AI meal planner with macros and a grocery list',
     start_url: '/',
     display: 'standalone',
-    background_color: '#e8ecee',
-    theme_color: '#e0261c',
+    background_color: '#f3f3f6',
+    theme_color: '#d93a21',
     icons: [
       {
         src: '/favicon.ico',
