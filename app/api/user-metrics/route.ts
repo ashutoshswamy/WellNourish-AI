@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { adminDb, getServerUser } from "@/lib/firebase-admin";
-import { FieldValue } from "firebase-admin/firestore";
+import { auth, currentUser } from "@clerk/nextjs/server";
+import { getMetrics, sql } from "@/lib/db";
 import { z } from "zod";
+import { dailyCalorieTarget } from "@/lib/calories";
 
 const userMetricsSchema = z.object({
   age: z.preprocess(
     (val) => (val === "" || val === undefined ? undefined : Number(val)),
-    z.number().int().min(1, "Must be at least 1")
+    z.number().int().min(18, "Must be at least 18").max(120)
   ),
   gender: z.enum(["Male", "Female", "Other"]),
   weight_kg: z.preprocess(
@@ -18,7 +19,7 @@ const userMetricsSchema = z.object({
     z.number().positive("Must be greater than 0")
   ),
   target_weight: z.preprocess(
-    (val) => (val === "" || val === undefined ? null : Number(val)),
+    (val) => (val === "" || val == null ? null : Number(val)),
     z.number().positive("Must be greater than 0").nullable().optional()
   ),
   activity_level: z.enum([
@@ -36,57 +37,16 @@ const userMetricsSchema = z.object({
   injuries: z.string().optional().nullable(),
 });
 
-type UserMetricsData = z.infer<typeof userMetricsSchema>;
-
-function calculateDailyCalories(data: UserMetricsData) {
-  const {
-    age,
-    gender,
-    weight_kg: weight,
-    height_cm: height,
-    activity_level: activityLevel,
-    health_goal: healthGoal,
-    weekly_goal: weeklyGoal,
-  } = data;
-
-  // Mifflin-St Jeor Equation
-  let bmr = 10 * (weight || 0) + 6.25 * (height || 0) - 5 * (age || 0);
-  if (gender === "Male") bmr += 5;
-  else bmr -= 161;
-
-  const multipliers: Record<string, number> = {
-    Sedentary: 1.2,
-    Light: 1.375,
-    Moderate: 1.55,
-    Active: 1.725,
-    "Very Active": 1.9,
-  };
-
-  let tdee = bmr * (multipliers[activityLevel] || 1.2);
-
-  if (healthGoal === "Lose Weight") {
-    if (weeklyGoal === "0.25kg") tdee -= 250;
-    else if (weeklyGoal === "0.5kg") tdee -= 500;
-    else if (weeklyGoal === "1kg") tdee -= 1000;
-  } else if (healthGoal === "Gain Muscle") {
-    tdee += 250;
-  }
-
-  const result = Math.round(tdee);
-  return isNaN(result) || result <= 0 ? null : result;
-}
-
 export async function GET() {
-  const user = await getServerUser();
-  if (!user) return new NextResponse("Unauthorized", { status: 401 });
+  const { userId } = await auth();
+  if (!userId) return new NextResponse("Unauthorized", { status: 401 });
 
-  const snap = await adminDb.collection("userMetrics").doc(user.uid).get();
-  return NextResponse.json({ metrics: snap.exists ? snap.data() : null });
+  return NextResponse.json({ metrics: (await getMetrics(userId)) ?? null });
 }
 
 export async function POST(req: Request) {
   try {
-    const user = await getServerUser();
+    const user = await currentUser();
 
     if (!user) {
       return NextResponse.json(
@@ -110,20 +70,23 @@ export async function POST(req: Request) {
     }
 
     const data = validation.data;
-    const userId = user.uid;
+    const userId = user.id;
 
     try {
-      // Ensure a profile document exists before writing user metrics
-      await adminDb.collection("profiles").doc(userId).set(
-        {
-          user_id: userId,
-          email: user.email ?? null,
-          full_name: (user.name as string | undefined) ?? null,
-          avatar_url: (user.picture as string | undefined) ?? null,
-          updated_at: FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      );
+      // Sign-up's age/terms answer lives in client-writable Clerk metadata, so the first copy saved here is kept for good
+      const legal = user.unsafeMetadata.legal_acceptance;
+      const legalAcceptance = legal
+        ? JSON.stringify({ ...legal, accepted_at: new Date(user.createdAt).toISOString() })
+        : null;
+      await sql`
+        insert into profiles (user_id, email, full_name, avatar_url, legal_acceptance)
+        values (${userId}, ${user.primaryEmailAddress?.emailAddress ?? null}, ${user.fullName}, ${user.imageUrl}, ${legalAcceptance}::jsonb)
+        on conflict (user_id) do update set
+          email = excluded.email,
+          full_name = excluded.full_name,
+          avatar_url = excluded.avatar_url,
+          legal_acceptance = coalesce(profiles.legal_acceptance, excluded.legal_acceptance),
+          updated_at = now()`;
     } catch (profileError) {
       console.error("Profile upsert error:", profileError);
       return NextResponse.json(
@@ -136,29 +99,33 @@ export async function POST(req: Request) {
     }
 
     // Save user metrics
-    const daily_calorie_target = calculateDailyCalories(data);
+    const daily_calorie_target = dailyCalorieTarget(data).target;
 
     try {
-      await adminDb.collection("userMetrics").doc(userId).set(
-        {
-          user_id: userId,
-          age: data.age,
-          gender: data.gender,
-          weight_kg: data.weight_kg,
-          height_cm: data.height_cm,
-          target_weight: data.target_weight || null,
-          activity_level: data.activity_level,
-          health_goal: data.health_goal,
-          weekly_goal: data.weekly_goal,
-          daily_calorie_target,
-          cuisine_preferences: data.cuisine_preferences || null,
-          diet_preferences: data.diet_preferences || null,
-          allergies: data.allergies || null,
-          injuries: data.injuries || null,
-          updated_at: FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      );
+      await sql`
+        insert into user_metrics (
+          user_id, age, gender, weight_kg, height_cm, target_weight, activity_level, health_goal, weekly_goal,
+          daily_calorie_target, cuisine_preferences, diet_preferences, allergies, injuries
+        ) values (
+          ${userId}, ${data.age}, ${data.gender}, ${data.weight_kg}, ${data.height_cm}, ${data.target_weight || null},
+          ${data.activity_level}, ${data.health_goal}, ${data.weekly_goal}, ${daily_calorie_target},
+          ${data.cuisine_preferences || null}, ${data.diet_preferences || null}, ${data.allergies || null}, ${data.injuries || null}
+        )
+        on conflict (user_id) do update set
+          age = excluded.age,
+          gender = excluded.gender,
+          weight_kg = excluded.weight_kg,
+          height_cm = excluded.height_cm,
+          target_weight = excluded.target_weight,
+          activity_level = excluded.activity_level,
+          health_goal = excluded.health_goal,
+          weekly_goal = excluded.weekly_goal,
+          daily_calorie_target = excluded.daily_calorie_target,
+          cuisine_preferences = excluded.cuisine_preferences,
+          diet_preferences = excluded.diet_preferences,
+          allergies = excluded.allergies,
+          injuries = excluded.injuries,
+          updated_at = now()`;
     } catch (metricsError) {
       console.error("Metrics upsert error:", metricsError);
       return NextResponse.json(
@@ -169,11 +136,10 @@ export async function POST(req: Request) {
 
     // Log weight for trend tracking (non-blocking)
     try {
-      const loggedAt = new Date().toISOString().split("T")[0];
-      await adminDb
-        .collection("weightLogs")
-        .doc(`${userId}_${loggedAt}`)
-        .set({ user_id: userId, weight: data.weight_kg, logged_at: loggedAt }, { merge: true });
+      await sql`
+        insert into weight_logs (user_id, logged_at, weight)
+        values (${userId}, ${new Date().toISOString().split("T")[0]}, ${data.weight_kg})
+        on conflict (user_id, logged_at) do update set weight = excluded.weight`;
     } catch (weightLogError) {
       console.warn("Weight log warning (non-fatal):", weightLogError);
     }

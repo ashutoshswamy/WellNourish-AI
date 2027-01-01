@@ -1,21 +1,25 @@
 import Link from "next/link";
 
-// A bowl of the week's food: a squash yolk, a pea-green leaf and a berry rising out of a tomato bowl.
-// Colours are the printed packet palette, so the mark is identical in light and dark.
+// Seven dots for seven days, in the macro colours. Keep in step with public/logo.svg.
+const days = [
+  [20.00, 20.00, "protein"],
+  [20.00, 7.60, "protein"],
+  [30.74, 13.80, "carbs"],
+  [30.74, 26.20, "protein"],
+  [20.00, 32.40, "fat"],
+  [9.26, 26.20, "protein"],
+  [9.26, 13.80, "carbs"],
+] as const;
+
 export function Logo({ className = "" }: { className?: string }) {
   return (
-    <Link href="/" className={`inline-flex items-center gap-2.5 ${className}`} aria-label="WellNourish AI home">
-      <svg aria-hidden viewBox="0 0 44 40" className="h-9 w-10 shrink-0" fill="none">
-        <circle cx="13" cy="13" r="7" fill="var(--c-squash)" />
-        <path d="M21 17C21 8 26 3 34 3c0 8-5 14-13 14Z" fill="var(--c-pea)" />
-        <circle cx="33" cy="15" r="5" fill="var(--c-berry)" />
-        <path d="M3 18h38a19 19 0 0 1-38 0Z" fill="var(--c-tomato)" />
-        <path d="M9 24.5c1.2 4 4.2 6.8 8.2 7.8" stroke="#fff" strokeOpacity=".55" strokeWidth="2.2" strokeLinecap="round" />
+    <Link href="/" className={`inline-flex min-h-11 items-center gap-2 ${className}`} aria-label="WellNourish AI home">
+      <svg aria-hidden viewBox="0 0 40 40" className="size-8 shrink-0">
+        {days.map(([cx, cy, macro]) => (
+          <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="5.4" fill={`var(--${macro})`} />
+        ))}
       </svg>
-      <span className="display text-[1.35rem] leading-none">
-        WellNourish
-        <span className="tag ml-1.5 align-top text-ink-2">AI</span>
-      </span>
+      <span className="whitespace-nowrap text-lg max-[20rem]:text-base font-semibold tracking-tight text-ink">WellNourish AI</span>
     </Link>
   );
 }

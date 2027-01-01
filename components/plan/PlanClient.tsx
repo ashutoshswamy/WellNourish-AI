@@ -1,34 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { dayVarieties, mealVariety, variety } from "@/components/global/packet-colors";
-
-interface Meal {
-  id: string;
-  meal_type: string;
-  name: string;
-  description: string;
-  calories: number;
-  protein?: string;
-  carbs?: string;
-  fat?: string;
-  ingredients: string[];
-  instructions: string;
-}
-
-interface PlanDay {
-  id: string;
-  day_number: number;
-  total_calories: number;
-  meals: Meal[];
-}
-
-interface Plan {
-  id: string;
-  created_at: string;
-  plan_days: PlanDay[];
-}
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowPathIcon, ArrowsRightLeftIcon, ChevronDownIcon } from "@heroicons/react/24/outline";
+import { sileo } from "sileo";
+import { Bloom, MacroKey } from "@/components/global/Bloom";
+import type { Plan } from "@/lib/db";
+import { sumGrams } from "@/lib/macros";
+import { usePlanDay } from "@/lib/use-plan-day";
 
 const mealOrder = [
   { type: "breakfast", label: "Breakfast" },
@@ -38,12 +17,48 @@ const mealOrder = [
 ];
 
 export function PlanClient({ plan }: { plan: Plan }) {
-  const [activeDayIdx, setActiveDayIdx] = useState(0);
+  const router = useRouter();
+  const [pickedIdx, setPickedIdx] = useState<number | null>(null);
+  const [swappingId, setSwappingId] = useState<string | null>(null);
+  const [swapError, setSwapError] = useState<{ id: string; message: string } | null>(null);
+  const [pending, startTransition] = useTransition();
+  const planDay = usePlanDay(plan.created_at);
+  const isActive = plan.status === "active";
 
-  const days = [...(plan?.plan_days || [])].sort((a, b) => a.day_number - b.day_number);
+  const days = [...(plan.plan_days)].sort((a, b) => a.day_number - b.day_number);
+  const todayIdx = isActive ? days.findIndex((d) => d.day_number === planDay) : -1;
+  const activeDayIdx = pickedIdx ?? Math.max(todayIdx, 0);
   const currentDay = days[activeDayIdx];
 
+  const swapMeal = (mealId: string) => {
+    // Outside the transition: state set inside it would not show until the swap is over
+    setSwappingId(mealId);
+    setSwapError(null);
+    startTransition(async () => {
+      try {
+        const res = await fetch("/api/plans/swap", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ planId: plan.id, mealId }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || "Couldn't swap that meal. Please try again.");
+        sileo.success({ title: "Meal swapped", description: `${data.name} is in, and your grocery list is updated.` });
+        // Stays pending until the refreshed plan is on screen
+        startTransition(() => router.refresh());
+      } catch (err) {
+        const message = err instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : (err as Error).message;
+        startTransition(() => setSwapError({ id: mealId, message }));
+      }
+    });
+  };
+
   if (!currentDay) return null;
+  const grams = {
+    protein: sumGrams(currentDay.meals, "protein"),
+    carbs: sumGrams(currentDay.meals, "carbs"),
+    fat: sumGrams(currentDay.meals, "fat"),
+  };
 
   return (
     <div className="rise mt-10">
@@ -55,13 +70,11 @@ export function PlanClient({ plan }: { plan: Plan }) {
               key={day.id}
               role="tab"
               aria-selected={activeDayIdx === idx}
-              data-day
-              style={variety(dayVarieties[idx % dayVarieties.length])}
-              onClick={() => setActiveDayIdx(idx)}
-              className="choice shrink-0 flex-col gap-0 px-5 py-2 leading-tight"
+              onClick={() => setPickedIdx(idx)}
+              className="choice shrink-0 flex-col gap-0 px-5 py-2 leading-snug"
             >
-              <span className="font-semibold">Day {day.day_number}</span>
-              <span className="font-mono text-xs tabular-nums opacity-75">{day.total_calories} kcal</span>
+              <span className="font-semibold">{idx === todayIdx ? "Today" : `Day ${day.day_number}`}</span>
+              <span className="text-xs tabular-nums">{day.total_calories} kcal</span>
             </button>
           ))}
         </div>
@@ -70,20 +83,13 @@ export function PlanClient({ plan }: { plan: Plan }) {
       <div className="mt-8 grid gap-8 lg:grid-cols-[16rem_1fr] lg:gap-12">
         {/* Day summary */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
-          <p key={currentDay.id} className="tick display text-7xl">Day {currentDay.day_number}</p>
-          <dl className="mt-5 divide-y divide-line border-y border-line font-mono text-sm tabular-nums">
-            {[
-              ["Calories", `${currentDay.total_calories} kcal`],
-              ["Protein", sumMacro(currentDay.meals, "protein")],
-              ["Carbs", sumMacro(currentDay.meals, "carbs")],
-              ["Fat", sumMacro(currentDay.meals, "fat")],
-            ].map(([k, v]) => (
-              <div key={k} className="flex justify-between py-2.5">
-                <dt className="text-ink-2">{k}</dt>
-                <dd className="font-semibold">{v}</dd>
-              </div>
-            ))}
-          </dl>
+          <Bloom key={currentDay.id} {...grams} className="w-full max-w-56" />
+          <p className="mt-5">
+            <span key={currentDay.id} className="tick display inline-block text-4xl">{currentDay.total_calories.toLocaleString("en-US")}</span>
+            <span className="ml-1.5 text-sm text-ink-2">kcal on day {currentDay.day_number}</span>
+          </p>
+          <MacroKey {...grams} className="mt-4" />
+          <p className="mt-4 text-sm text-ink-3">One dot is 10 kcal.</p>
         </aside>
 
         {/* Meals */}
@@ -92,43 +98,56 @@ export function PlanClient({ plan }: { plan: Plan }) {
             const meal = currentDay.meals.find((m) => m.meal_type === meta.type);
             if (!meal) return null;
             return (
-              <details key={meal.id} className="packet-back group">
+              <details key={meal.id} className="panel group">
                 <summary className="block cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                  <div className="pk-band" style={variety(mealVariety[meta.type] ?? "tomato")}>
-                    <span>{meta.label}</span>
-                    <span className="tabular-nums">{meal.calories} kcal</span>
-                  </div>
                   <div className="flex items-start gap-4 p-5">
                     <div className="min-w-0 flex-1">
-                      <h3 className="display text-[1.9rem]">{meal.name}</h3>
+                      <p className="mb-1.5 text-sm tabular-nums text-ink-2">{meta.label}, {meal.calories} kcal</p>
+                      <h3 className="display text-2xl">{meal.name}</h3>
                       <p className="mt-2 text-ink-2">{meal.description}</p>
-                      <p className="mt-3 font-mono text-sm tabular-nums text-ink-2">
-                        {[meal.protein && `${meal.protein} P`, meal.carbs && `${meal.carbs} C`, meal.fat && `${meal.fat} F`].filter(Boolean).join(" / ")}
+                      <p className="mt-3 text-sm tabular-nums text-ink-2">
+                        {[meal.protein && `${meal.protein} protein`, meal.carbs && `${meal.carbs} carbs`, meal.fat && `${meal.fat} fat`].filter(Boolean).join(", ")}
                       </p>
                     </div>
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--tint)] transition-transform group-open:rotate-180">
-                      <ChevronDown className="size-4" />
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sunken transition-transform group-open:rotate-180">
+                      <ChevronDownIcon className="size-4" />
                       <span className="sr-only">Show recipe</span>
                     </span>
                   </div>
                 </summary>
 
-                <div className="perf mx-5 mb-5 grid gap-8 pt-5 md:grid-cols-[1fr_1.4fr]">
+                <div className="answer mx-5 mb-6 grid gap-8 border-t border-line pt-5 md:grid-cols-[1fr_1.4fr]">
                   <div>
-                    <h4 className="tag text-ink-3">Ingredients</h4>
-                    <ul className="mt-3 space-y-1.5 text-ink-2">
+                    <h4 className="text-sm text-ink-2">Ingredients</h4>
+                    <ul className="mt-3 space-y-2">
                       {meal.ingredients.map((ing, i) => (
-                        <li key={i} className="flex gap-2.5">
-                          <span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />
-                          {ing}
-                        </li>
+                        <li key={i}>{ing}</li>
                       ))}
                     </ul>
                   </div>
                   <div>
-                    <h4 className="tag text-ink-3">Preparation</h4>
+                    <h4 className="text-sm text-ink-2">Preparation</h4>
                     <p className="mt-3 whitespace-pre-wrap leading-relaxed text-ink-2">{meal.instructions}</p>
                   </div>
+                  {isActive && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 md:col-span-2">
+                      <button
+                        type="button"
+                        onClick={() => swapMeal(meal.id)}
+                        disabled={pending}
+                        aria-busy={pending && swappingId === meal.id}
+                        className="btn btn-secondary"
+                      >
+                        {pending && swappingId === meal.id ? <ArrowPathIcon className="size-4 animate-spin" /> : <ArrowsRightLeftIcon className="size-4" />}
+                        {pending && swappingId === meal.id ? "Finding a new meal…" : "Swap this meal"}
+                      </button>
+                      {swapError?.id === meal.id && (
+                        <p role="alert" className="text-sm text-danger">
+                          {swapError.message}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               </details>
             );
@@ -137,16 +156,4 @@ export function PlanClient({ plan }: { plan: Plan }) {
       </div>
     </div>
   );
-}
-
-function sumMacro(meals: Meal[], key: "protein" | "carbs" | "fat"): string {
-  let total = 0;
-  meals.forEach((m) => {
-    const val = m[key];
-    if (val) {
-      const num = parseInt(val, 10);
-      if (!isNaN(num)) total += num;
-    }
-  });
-  return total > 0 ? `${total} g` : "-";
 }

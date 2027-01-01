@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Trash2, Loader2, AlertCircle } from "lucide-react";
+import { ArrowPathIcon, ExclamationCircleIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { deletePlanAction } from "@/app/history/actions";
 import { sileo } from "sileo";
 
@@ -57,7 +57,7 @@ export default function DeletePlanButton({ planId }: DeletePlanButtonProps) {
       onClick={handleDelete}
       disabled={status === "deleting"}
       aria-label={status === "confirming" ? "Confirm delete" : "Delete plan"}
-      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors ${
+      className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors ${
         status === "idle"
           ? "text-ink-3 hover:bg-danger-soft hover:text-danger"
           : status === "error"
@@ -66,11 +66,11 @@ export default function DeletePlanButton({ planId }: DeletePlanButtonProps) {
       }`}
     >
       {status === "deleting" ? (
-        <Loader2 className="size-4 animate-spin" />
+        <ArrowPathIcon className="size-4 animate-spin" />
       ) : status === "error" ? (
-        <AlertCircle className="size-4" />
+        <ExclamationCircleIcon className="size-4" />
       ) : (
-        <Trash2 className="size-4" />
+        <TrashIcon className="size-4" />
       )}
       {status === "confirming" && <span>Delete?</span>}
       {status === "error" && <span className="max-w-[12rem]">{errorMessage}</span>}

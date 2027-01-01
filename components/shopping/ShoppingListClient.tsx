@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, Copy, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowPathIcon, CheckIcon, ClipboardDocumentIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { sileo } from "sileo";
 
 interface ShoppingItem {
@@ -140,63 +140,76 @@ export function ShoppingListClient({
             placeholder="Add an item, e.g. lemons"
             className="field flex-1"
           />
-          <button type="submit" disabled={adding} className="btn btn-primary size-11 shrink-0 px-0" aria-label="Add item" aria-busy={adding}>
-            {adding ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-5" />}
+          <button type="submit" disabled={adding} className="btn btn-primary w-[2.875rem] shrink-0 px-0" aria-label="Add item" aria-busy={adding}>
+            {adding ? <ArrowPathIcon className="size-5 animate-spin" /> : <PlusIcon className="size-5" />}
           </button>
         </form>
         <button onClick={copyToClipboard} className="btn btn-secondary" disabled={!items.length}>
-          {isCopying ? <Check className="size-4" /> : <Copy className="size-4" />}
+          {isCopying ? <CheckIcon className="size-4" /> : <ClipboardDocumentIcon className="size-4" />}
           {isCopying ? "Copied" : "Copy list"}
         </button>
       </div>
 
-      <div className="receipt mt-6 px-6 py-8 drop-shadow-[0_10px_24px_color-mix(in_srgb,var(--night)_18%,transparent)] sm:px-9">
-        <div className="flex items-baseline justify-between font-mono text-sm tabular-nums">
-          <span className="uppercase tracking-[0.16em] text-ink-3">Collected</span>
+      <div className="panel mt-6 px-5 py-6 sm:px-8 sm:py-7">
+        <div className="flex items-baseline justify-between text-sm tabular-nums">
+          <span className="text-ink-2">Collected</span>
           <span>
             <span className="font-semibold">{checkedCount}</span> / {items.length}
           </span>
         </div>
-        <div className="mt-2 h-1 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full bg-accent transition-[width] duration-500" style={{ width: `${progress}%` }} />
+        {/* One dot per item, filled as it goes in the basket */}
+        <div
+          className="mt-3 flex flex-wrap gap-1.5"
+          role="progressbar"
+          aria-label="Items collected"
+          aria-valuenow={Math.round(progress)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          {items.map((item, i) => (
+            <span
+              key={item.id}
+              className={`size-2.5 rounded-full transition duration-500 ease-[var(--ease)] ${i < checkedCount ? "bg-accent" : "scale-75 bg-line"}`}
+            />
+          ))}
         </div>
 
         {items.length > 0 ? (
-          <ul className="mt-6 border-t border-dashed border-ink-3/60">
+          <ul className="mt-5 divide-y divide-line border-t border-line">
             {items.map((item) => (
-              <li key={item.id} className="group flex items-center gap-3 border-b border-dashed border-line py-2.5">
+              <li key={item.id} className="group flex items-center gap-3 py-2">
                 <button
                   onClick={() => toggleItem(item.id, item.is_checked)}
                   disabled={pendingIds.has(item.id)}
                   role="checkbox"
                   aria-checked={item.is_checked}
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
                 >
                   <span
-                    className={`grid size-5 shrink-0 place-items-center rounded-full border-2 border-ink transition-colors ${
-                      item.is_checked ? "bg-ink text-surface" : ""
+                    className={`grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] transition duration-300 ease-[var(--ease)] ${
+                      item.is_checked ? "scale-110 border-accent bg-accent text-on-accent" : "border-ink-3"
                     }`}
                   >
-                    {pendingIds.has(item.id) ? <Loader2 className="size-3.5 animate-spin" /> : item.is_checked && <Check className="size-3.5" strokeWidth={3} />}
+                    {pendingIds.has(item.id) ? <ArrowPathIcon className="size-3.5 animate-spin" /> : item.is_checked && <CheckIcon className="size-3.5" />}
                   </span>
-                  <span className={`min-w-0 flex-1 font-mono text-[0.9rem] ${item.is_checked ? "text-ink-3 line-through" : ""}`}>
+                  <span className={`min-w-0 flex-1 transition-colors ${item.is_checked ? "text-ink-3 line-through" : ""}`}>
                     {item.item_name}
                   </span>
-                  {item.amount && <span className="shrink-0 font-mono text-sm text-ink-3">{item.amount}</span>}
+                  {item.amount && <span className="shrink-0 text-sm text-ink-3">{item.amount}</span>}
                 </button>
                 <button
                   onClick={() => removeItem(item.id)}
                   disabled={pendingIds.has(item.id)}
                   aria-label={`Remove ${item.item_name}`}
-                  className="grid size-8 shrink-0 place-items-center rounded-full text-ink-3 transition hover:bg-danger-soft hover:text-danger sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-ink-3 transition hover:bg-danger-soft hover:text-danger sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                 >
-                  {pendingIds.has(item.id) ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                  {pendingIds.has(item.id) ? <ArrowPathIcon className="size-4 animate-spin" /> : <TrashIcon className="size-4" />}
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <div className="mt-6 border-t border-dashed border-ink-3/60 py-12 text-center">
+          <div className="mt-5 border-t border-line py-12 text-center">
             <p className="font-semibold">Nothing on the list yet</p>
             <p className="mt-1 text-sm text-ink-2">Add items above, or generate a new plan to fill it.</p>
           </div>

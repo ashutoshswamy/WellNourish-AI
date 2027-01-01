@@ -9,12 +9,12 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.15.3",
     "@google/generative-ai": "^0.24.1",
+    "@heroicons/react": "^2.2.0",
     "@hookform/resolvers": "^5.2.2",
+    "@neondatabase/serverless": "^1.2.2",
     "date-fns": "^4.1.0",
-    "firebase": "^13.0.0",
-    "firebase-admin": "^13.10.0",
-    "lucide-react": "^1.7.0",
     "next": "^16.5.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",

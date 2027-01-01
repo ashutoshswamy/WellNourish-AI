@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Sparkles } from "lucide-react";
+import { ArrowPathIcon, SparklesIcon } from "@heroicons/react/24/outline";
 import { sileo } from "sileo";
 
 async function generatePlan() {
@@ -48,7 +48,7 @@ export function GenerateButton({ className = "" }: { className?: string }) {
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
       <button type="button" onClick={handleGenerate} disabled={loading} className="btn btn-primary w-full" aria-busy={loading}>
-        {loading ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+        {loading ? <ArrowPathIcon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
         {loading ? "Generating your week…" : "Generate new plan"}
       </button>
       {error && (

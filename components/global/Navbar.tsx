@@ -3,10 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Menu, X } from "lucide-react";
+import { ArrowRightStartOnRectangleIcon, Bars3Icon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Logo } from "@/components/global/Logo";
 import { ThemeToggle } from "@/components/global/ThemeToggle";
-import { useUser } from "@/components/providers/AuthProvider";
+import { useClerk, useUser } from "@clerk/nextjs";
 
 const appLinks = [
   { href: "/dashboard", label: "Dashboard" },
@@ -17,7 +17,8 @@ const appLinks = [
 ];
 
 export function Navbar() {
-  const { isSignedIn, signOutUser } = useUser();
+  const { isSignedIn } = useUser();
+  const { signOut } = useClerk();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -29,12 +30,12 @@ export function Navbar() {
   }
 
   const linkClass = (href: string) =>
-    `rounded-full px-4 py-2 text-sm font-bold transition-colors ${
-      pathname.startsWith(href) ? "bg-ink text-paper" : "text-ink-2 hover:bg-sunken hover:text-ink"
+    `rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+      pathname.startsWith(href) ? "bg-accent-soft text-accent" : "text-ink-2 hover:bg-sunken hover:text-ink"
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-paper">
+    <header className="sticky top-0 z-40 bg-paper">
       <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Logo />
 
@@ -47,13 +48,13 @@ export function Navbar() {
                   {l.label}
                 </Link>
               ))}
-              <button onClick={() => signOutUser()} className="btn btn-secondary ml-2 h-9 px-3.5" aria-label="Sign out">
-                <LogOut className="size-4" />
+              <button onClick={() => signOut()} className="btn btn-secondary ml-2 size-11 px-0" aria-label="Sign out">
+                <ArrowRightStartOnRectangleIcon className="size-4" />
               </button>
             </>
           ) : (
             <>
-              <Link href="/sign-in" className="rounded-full px-4 py-2 text-sm font-bold text-ink-2 hover:bg-sunken hover:text-ink">
+              <Link href="/sign-in" className="rounded-full px-4 py-2 text-sm font-medium text-ink-2 hover:bg-sunken hover:text-ink">
                 Sign in
               </Link>
               <Link href="/sign-up" className="btn btn-primary h-11">
@@ -67,11 +68,11 @@ export function Navbar() {
           <ThemeToggle />
           <button
             onClick={() => setOpen(!open)}
-            className="btn btn-secondary size-10 px-0"
+            className="btn btn-secondary size-11 px-0"
             aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
           >
-            {open ? <X className="size-5" /> : <Menu className="size-5" />}
+            {open ? <XMarkIcon className="size-5" /> : <Bars3Icon className="size-5" />}
           </button>
         </div>
       </nav>
@@ -86,8 +87,8 @@ export function Navbar() {
                     {l.label}
                   </Link>
                 ))}
-                <button onClick={() => signOutUser()} className="btn btn-secondary mt-3 w-full">
-                  <LogOut className="size-4" /> Sign out
+                <button onClick={() => signOut()} className="btn btn-secondary mt-3 w-full">
+                  <ArrowRightStartOnRectangleIcon className="size-4" /> Sign out
                 </button>
               </>
             ) : (

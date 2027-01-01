@@ -1,21 +1,17 @@
 "use server";
 
-import { adminDb, deleteMealPlanCascade, getServerUser } from "@/lib/firebase-admin";
+import { auth } from "@clerk/nextjs/server";
+import { deletePlan } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 
 export async function deletePlanAction(planId: string) {
-  const user = await getServerUser();
-  if (!user) {
+  const { userId } = await auth();
+  if (!userId) {
     throw new Error("Unauthorized");
   }
 
-  const planSnap = await adminDb.collection("mealPlans").doc(planId).get();
-  if (!planSnap.exists || planSnap.data()?.user_id !== user.uid) {
-    return { success: false, error: "Plan not found" };
-  }
-
   try {
-    await deleteMealPlanCascade(planId);
+    if (!(await deletePlan(userId, planId))) return { success: false, error: "Plan not found" };
   } catch (err) {
     console.error("Delete plan error:", err);
     return { success: false, error: "Failed to delete plan" };

@@ -1,20 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { AuthProvider } from "@/components/providers/AuthProvider";
+import { ClerkProvider } from "@clerk/nextjs";
 import { Navbar } from "@/components/global/Navbar";
 import { Footer } from "@/components/global/Footer";
 import { CookieConsent } from "@/components/global/CookieConsent";
 import { Toaster } from "sileo";
-import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
+import { Onest } from "next/font/google";
 import "./globals.css";
 
-// The site uses exactly two families: Bricolage Grotesque for display, DM Sans for everything else.
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], axes: ["opsz", "wdth"], variable: "--font-bricolage" });
-const dmSans = DM_Sans({ subsets: ["latin"], axes: ["opsz"], variable: "--font-dm-sans" });
+// One variable family for the whole site; hierarchy comes from size and weight.
+const onest = Onest({ subsets: ["latin"], variable: "--font-onest" });
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f3f3f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#120f1a" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f9f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1210" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -39,6 +38,8 @@ export const metadata: Metadata = {
     icon: [
       { url: "/logo.svg", type: "image/svg+xml" },
       { url: "/favicon.ico", sizes: "any" },
+      // Google Search wants an icon of at least 48px
+      { url: "/android-chrome-192x192.png", sizes: "192x192", type: "image/png" },
     ],
     shortcut: "/favicon-32x32.png",
     apple: "/apple-touch-icon.png",
@@ -73,37 +74,63 @@ export const metadata: Metadata = {
   },
 };
 
+// Site tokens, so Clerk's forms follow light and dark with everything else
+const clerkAppearance = {
+  variables: {
+    // Not var(--accent): Clerk sets its own --accent on buttons, so that would refer to itself and drop the fill
+    colorPrimary: "var(--color-accent)",
+    colorPrimaryForeground: "var(--on-accent)",
+    colorBackground: "var(--surface)",
+    colorForeground: "var(--ink)",
+    colorMutedForeground: "var(--ink-2)",
+    colorNeutral: "var(--ink)",
+    colorInput: "var(--paper)",
+    colorInputForeground: "var(--ink)",
+    colorDanger: "var(--danger)",
+    colorRing: "transparent",
+    borderRadius: "12px",
+    fontFamily: "var(--font-onest)",
+  },
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <AuthProvider>
-      <html
-        lang="en"
-        className={`${bricolage.variable} ${dmSans.variable} h-full`}
-        data-scroll-behavior="smooth"
-        suppressHydrationWarning
-      >
-        <head>
-          {/* Apply a pinned theme before first paint so there is no flash */}
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`,
-            }}
-          />
-        </head>
-        <body className="flex flex-col min-h-dvh bg-paper text-ink font-sans">
+    <html
+      lang="en"
+      className={`${onest.variable} h-full`}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Apply a pinned theme before first paint so there is no flash */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`,
+          }}
+        />
+      </head>
+      <body className="flex flex-col min-h-dvh bg-paper text-ink font-sans">
+        <ClerkProvider
+          signInUrl="/sign-in"
+          signUpUrl="/sign-up"
+          signInFallbackRedirectUrl="/dashboard"
+          signUpFallbackRedirectUrl="/dashboard"
+          afterSignOutUrl="/"
+          appearance={clerkAppearance}
+        >
           <Navbar />
           <main className="flex-1 flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             {children}
           </main>
           <Footer />
           <CookieConsent />
-          <Toaster position="top-center" options={{ fill: "#1c1427" }} />
-        </body>
-      </html>
-    </AuthProvider>
+          <Toaster position="top-center" options={{ fill: "#10201a" }} />
+        </ClerkProvider>
+      </body>
+    </html>
   );
 }

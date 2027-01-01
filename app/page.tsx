@@ -68,6 +68,7 @@ export default function Home() {
           "7-Day Personalized Meal Plans",
           "AI Macro Calculation",
           "Allergy-Conscious Recipes",
+          "Single-Meal Swaps",
           "Auto-Generated Grocery Lists"
         ]
       },

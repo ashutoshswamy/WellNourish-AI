@@ -5,12 +5,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { ArrowPathIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { sileo } from "sileo";
 
 const profileSchema = z.object({
-  age: z.number().int().min(1, "Must be at least 1").max(120),
+  age: z.number().int().min(18, "You must be 18 or older").max(120),
   gender: z.enum(["Male", "Female", "Other"]),
   weight_kg: z.number().positive("Must be greater than 0"),
   height_cm: z.number().positive("Must be greater than 0"),
@@ -35,10 +35,10 @@ interface ProfileInitialData {
   activity_level?: "Sedentary" | "Light" | "Moderate" | "Active" | "Very Active";
   health_goal?: "Lose Weight" | "Maintain" | "Gain Muscle";
   weekly_goal?: "0.25kg" | "0.5kg" | "1kg" | "Maintain";
-  cuisine_preferences?: string;
-  diet_preferences?: string;
-  allergies?: string;
-  injuries?: string;
+  cuisine_preferences?: string | null;
+  diet_preferences?: string | null;
+  allergies?: string | null;
+  injuries?: string | null;
 }
 
 export function ProfileForm({ initialData }: { initialData: ProfileInitialData }) {
@@ -115,11 +115,11 @@ export function ProfileForm({ initialData }: { initialData: ProfileInitialData }
   return (
     <div className="mx-auto w-full max-w-4xl py-10 md:py-14">
       <header className="rise">
-        <h1 className="display text-[clamp(2.75rem,6vw,4.5rem)]">Your body &amp; goals</h1>
+        <h1 className="display h-page">Your body &amp; goals</h1>
         <p className="mt-2 text-ink-2">Changes apply to the next plan you generate.</p>
       </header>
 
-      <form onSubmit={form.handleSubmit(onSubmit)} className="rise mt-10 divide-y divide-line border-y border-line">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="rise mt-10 divide-y divide-line border-t border-line">
         <Section title="Body" hint="Used to calculate your daily calorie target.">
           <fieldset>
             <legend className="field-label">Sex</legend>
@@ -153,7 +153,7 @@ export function ProfileForm({ initialData }: { initialData: ProfileInitialData }
                     step={f.id.includes("weight") ? "0.1" : "1"}
                     {...form.register(f.id, { valueAsNumber: true })}
                     aria-invalid={!!errors[f.id]}
-                    className="field pr-12 font-mono tabular-nums"
+                    className="field pr-12 tabular-nums"
                   />
                   <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-3">{f.suffix}</span>
                 </div>
@@ -261,14 +261,14 @@ export function ProfileForm({ initialData }: { initialData: ProfileInitialData }
           )}
           {saveSuccess && (
             <p role="status" className="mr-auto inline-flex items-center gap-2 text-sm font-medium">
-              <CheckCircle2 className="size-4" /> Profile saved
+              <CheckCircleIcon className="size-4" /> Profile saved
             </p>
           )}
           <Link href="/dashboard" className="btn btn-secondary">
             Cancel
           </Link>
           <button type="submit" disabled={isSubmitting} className="btn btn-primary min-w-36">
-            {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+            {isSubmitting && <ArrowPathIcon className="size-4 animate-spin" />}
             {isSubmitting ? "Saving…" : "Save profile"}
           </button>
         </div>

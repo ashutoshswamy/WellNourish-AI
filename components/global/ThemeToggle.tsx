@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Check, ChevronDown, Monitor, Moon, Sun } from "lucide-react";
+import { CheckIcon, ComputerDesktopIcon, MoonIcon, SunIcon } from "@heroicons/react/24/outline";
 
 type Choice = "light" | "dark" | "system";
 
-const options: { value: Choice; label: string; hint: string; Icon: typeof Sun }[] = [
-  { value: "light", label: "Light", hint: "Bright and clear", Icon: Sun },
-  { value: "dark", label: "Dark", hint: "Easy on the eyes", Icon: Moon },
-  { value: "system", label: "System", hint: "Match your device", Icon: Monitor },
+const options: { value: Choice; label: string; hint: string; Icon: typeof SunIcon }[] = [
+  { value: "light", label: "Light", hint: "Bright and clear", Icon: SunIcon },
+  { value: "dark", label: "Dark", hint: "Easy on the eyes", Icon: MoonIcon },
+  { value: "system", label: "System", hint: "Match your device", Icon: ComputerDesktopIcon },
 ];
 
 // The saved choice lives in localStorage; useSyncExternalStore reads it without a hydration mismatch.
@@ -101,11 +101,9 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Theme: ${current.label}`}
-        className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 text-sm font-bold text-ink transition-colors hover:bg-sunken aria-expanded:bg-sunken"
+        className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 text-sm font-medium text-ink transition-colors hover:bg-sunken aria-expanded:bg-sunken"
       >
         <Current className="size-[1.15rem]" />
-        <span className="hidden sm:inline">{current.label}</span>
-        <ChevronDown className={`hidden size-4 text-ink-3 transition-transform duration-200 sm:block ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (
@@ -113,9 +111,9 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
           role="menu"
           aria-label="Theme"
           onKeyDown={onMenuKeyDown}
-          className="menu-in absolute right-0 top-full z-50 mt-2 w-60 origin-top-right rounded-2xl border border-line bg-surface p-1.5 shadow-[0_24px_48px_-20px_rgb(23_19_31/0.4)]"
+          className="menu-in absolute right-0 top-full z-50 mt-2 w-60 origin-top-right rounded-2xl border border-line bg-surface p-1.5 shadow-[var(--shadow)]"
         >
-          <p className="px-3 pb-1.5 pt-2 text-xs font-bold text-ink-3">Appearance</p>
+          <p className="px-3 pb-1.5 pt-2 text-xs font-medium text-ink-3">Appearance</p>
           {options.map(({ value, label, hint, Icon }) => {
             const active = choice === value;
             return (
@@ -126,16 +124,16 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
                 aria-checked={active}
                 tabIndex={active ? 0 : -1}
                 onClick={(e) => pick(value, e.currentTarget.getBoundingClientRect())}
-                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none"
+                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-sunken focus-visible:bg-sunken"
               >
-                <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${active ? "bg-ink text-paper" : "bg-sunken text-ink-2"}`}>
+                <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${active ? "bg-accent text-on-accent" : "bg-sunken text-ink-2"}`}>
                   <Icon className="size-[1.1rem]" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold leading-tight text-ink">{label}</span>
+                  <span className="block text-sm font-medium leading-tight text-ink">{label}</span>
                   <span className="block text-xs leading-tight text-ink-3">{hint}</span>
                 </span>
-                {active && <Check className="size-4 shrink-0 text-accent" strokeWidth={3} />}
+                {active && <CheckIcon className="size-4 shrink-0 text-accent" />}
               </button>
             );
           })}

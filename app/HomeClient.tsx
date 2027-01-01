@@ -1,24 +1,15 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronDown, Egg, Fish, Milk, Nut, Shell, Sprout, Squirrel, Bean, Wheat, type LucideIcon } from "lucide-react";
-import { useUser } from "@/components/providers/AuthProvider";
-import { Packet } from "@/components/global/Packet";
-import { dayVarieties, variety, mealVariety, type Variety } from "@/components/global/packet-colors";
-
-const goals = [
-  { label: "Fat loss", cal: 1800, protein: "160 g", carbs: "160 g", fat: "60 g" },
-  { label: "Muscle gain", cal: 2800, protein: "210 g", carbs: "280 g", fat: "85 g" },
-  { label: "Maintenance", cal: 2200, protein: "140 g", carbs: "240 g", fat: "75 g" },
-];
+import { ArrowRightIcon, CheckIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { useUser } from "@clerk/nextjs";
+import { Bloom, MacroKey } from "@/components/global/Bloom";
+import { Calculator } from "@/components/home/Calculator";
+import { Story } from "@/components/home/Story";
 
 const allergens = ["Milk", "Egg", "Wheat", "Soy", "Peanut", "Tree nut", "Fish", "Shellfish", "Sesame"] as const;
 type Allergen = (typeof allergens)[number];
-const pictograms: Record<Allergen, LucideIcon> = {
-  Milk, Egg, Wheat, Soy: Bean, Peanut: Nut, "Tree nut": Squirrel, Fish, Shellfish: Shell, Sesame: Sprout,
-};
-
 
 // Sample data. Fat derived from kcal - 4P - 4C so every row adds up.
 type Meal = {
@@ -77,232 +68,89 @@ const sampleDay: (Meal & { type: string; time: string; alt: Meal })[] = [
   },
 ];
 
-const inputs = ["Age", "Sex", "Weight", "Height", "Activity", "Goal", "Diet", "Allergies"];
-const weekDays = ["M", "T", "W", "T", "F", "S", "S"];
-
-const steps: { title: string; desc: string; v: Variety; offset: string }[] = [
-  { title: "Tell us about you", desc: "Age, weight, height, activity, goal, allergies and the cuisines you like. About two minutes.", v: "squash", offset: "" },
-  { title: "Get your week", desc: "Your calorie and macro targets are calculated, then turned into seven days of meals with recipes and portions.", v: "pea", offset: "md:mt-12" },
-  { title: "Cook and shop", desc: "Follow the plan day by day and tick off the grocery list as you shop. Regenerate when your goals change.", v: "berry", offset: "md:mt-24" },
+const beats = [
+  { title: "Four meals a day.", desc: "Your target is split across breakfast, lunch, dinner and a snack. Each comes with a recipe and portions." },
+  { title: "Seven days on target.", desc: "Different food every day, planned around the same number. Goals changed? Make a new week, up to one an hour." },
+  { title: "One list for the shop.", desc: "Ingredients from the whole week are combined into a single grocery list. Tick it off as you go." },
 ];
 
-const promises = [
-  { title: "Your data stays yours", desc: "Health metrics are encrypted at rest and never sold." },
-  { title: "Regenerate freely", desc: "Goals changed? Make a new plan, up to one an hour." },
-  { title: "Grounded in guidelines", desc: "Targets follow established nutrition guidelines, adapted to you." },
-];
-
-const groceries = ["Chicken thighs, 1.2 kg", "Salmon fillets, 4", "Greek yogurt, 1 kg", "Baby spinach, 2 bags", "Quinoa, 500 g", "Sweet potatoes, 6"];
-
-// One dinner per day for the fanned week. Sample data, labelled as such on the page.
-const weekDinners = ["Miso salmon", "Chickpea curry", "Chicken fajitas", "Lentil bolognese", "Beef stir-fry", "Prawn tacos", "Roast veg traybake"];
+const promises = ["Free, with no credit card", "Health metrics encrypted at rest", "Your data is never sold"];
 
 const faqs = [
   { q: "Is WellNourish AI free?", a: "Yes. Meal plans and grocery lists are free and no credit card is needed. You can generate one new plan per hour." },
   { q: "How does the AI meal planner work?", a: "You enter your age, sex, weight, height, activity level, goal, diet and allergies. WellNourish AI sets a daily calorie target, then uses Google Gemini to write seven days of breakfast, lunch, dinner and snacks with macros and recipes." },
   { q: "Can it plan around food allergies and diets?", a: "Yes. The planner is told to leave out the allergens you list and to follow your diet, such as vegan or ketogenic. AI can make mistakes, so always check every ingredient yourself if you have an allergy." },
   { q: "Does the meal plan include a grocery list?", a: "Yes. The ingredients for the whole week are gathered into one list you can tick off while you shop." },
+  { q: "Can I change a meal I don't like?", a: "Yes. Open any meal in your current plan and swap it. The new meal is the same type and close to the same calories, and your grocery list updates to match." },
+  { q: "Can I delete my data?", a: "Yes. You can delete single plans, or your whole account and everything stored with it, from your profile." },
   { q: "Is this medical advice?", a: "No. WellNourish AI gives general nutrition information and does not replace a doctor or dietitian. Ask a qualified professional before changing your diet, especially if you are pregnant or have a medical condition." },
 ];
 
-const headline = ["Your", "week", "of", "meals,", "in", "one", "packet."];
-
 export function HomeClient() {
   const { isSignedIn } = useUser();
-  const [goalIdx, setGoalIdx] = useState(0);
-  const goal = goals[goalIdx];
   const cta = isSignedIn ? { href: "/dashboard", label: "Open dashboard" } : { href: "/sign-up", label: "Build my plan" };
 
   return (
-    <div className="flex flex-col gap-24 pb-8 pt-6 md:gap-32 md:pt-10">
-      {/* Hero: the page opens as one enormous packet front */}
-      <section className="hero packet px-5 pb-10 pt-14 sm:px-10 sm:pb-14 sm:pt-16 lg:px-14" style={variety("tomato")}>
-        <div className="grid gap-12 lg:grid-cols-[1.3fr_1fr] lg:items-end">
+    <div className="flex flex-col gap-28 pb-16 md:gap-44 md:pb-24">
+      <Story>
+        <div className="beat flex flex-col justify-center pb-24 pt-4 lg:min-h-[calc(100svh-4rem)] lg:py-10">
           <div>
-            <h1 className="display text-[clamp(3rem,7.4vw,6.5rem)]">
-              {headline.map((w, i) => (
-                <Fragment key={w}>
-                  <span className="-mx-[0.08em] -mb-[0.12em] inline-block overflow-hidden px-[0.08em] pb-[0.22em] align-bottom">
-                    <span className="word inline-block" style={{ "--i": i } as React.CSSProperties}>{w}</span>
-                  </span>{" "}
-                </Fragment>
-              ))}
-            </h1>
-            <p className="rise mt-7 max-w-md text-lg leading-relaxed">
-              Tell us your goal and allergies. Get seven days of meals with exact macros and a grocery list, free.
+            <h1 className="rise display text-[clamp(2.5rem,4.7vw,4.25rem)]">Your week of meals, worked out.</h1>
+            <p className="rise mt-5 max-w-md text-lg leading-relaxed text-ink-2">
+              A free AI meal planner. Enter your goal and allergies, get seven days of meals, macros and one grocery list.
             </p>
-            <div className="rise mt-8 flex flex-wrap gap-3">
-              <Link href={cta.href} className="btn group h-14 bg-night px-7 text-base text-on-night hover:opacity-90">
+            <div className="rise mt-7 flex flex-wrap gap-3">
+              <Link href={cta.href} className="btn btn-primary group">
                 {cta.label}
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
-              <a href="#sample-day" className="btn h-14 bg-black/20 px-7 text-base hover:bg-[var(--pk-fg)] hover:text-[var(--pk)]">
-                See a sample day
-              </a>
+              <a href="#sample-day" className="btn btn-secondary">See a sample day</a>
             </div>
           </div>
-
-          <div className="packet-back p-4 sm:p-5">
-            <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Choose a goal">
-              {goals.map((g, i) => (
-                <button key={g.label} className="choice" aria-pressed={i === goalIdx} onClick={() => setGoalIdx(i)}>
-                  {g.label}
-                </button>
-              ))}
+        </div>
+        {beats.map((b) => (
+          <div key={b.title} className="beat flex min-h-[62svh] flex-col justify-start pt-8 lg:min-h-[90svh] lg:justify-center lg:pt-0">
+            <div>
+              <h2 className="display h-section">{b.title}</h2>
+              <p className="mt-4 max-w-md text-lg leading-relaxed text-ink-2">{b.desc}</p>
             </div>
-            <Packet
-              color="squash"
-              serving={goal.label}
-              calories={goal.cal}
-              rows={[
-                { label: "Protein", value: goal.protein },
-                { label: "Carbs", value: goal.carbs },
-                { label: "Fat", value: goal.fat },
-                { label: "Meals", value: "4" },
-              ]}
-              footnote="Sample targets. Yours are calculated from your age, weight, height and activity level."
-            />
           </div>
-        </div>
-      </section>
-
-      {/* The packet opens: scrolling deals one stack out into seven days (see .fan in globals.css) */}
-      <section className="fan">
-        <div className="fan-stage">
-          <div className="text-center">
-            <h2 className="display text-[clamp(2.75rem,6vw,5rem)]">Open it. Seven days fall out.</h2>
-            <p className="mx-auto mt-4 max-w-md text-ink-2">Breakfast, lunch, dinner and snacks for every day. Here is a sample week of dinners.</p>
-          </div>
-          <ol className="fan-cards">
-            {weekDinners.map((dinner, i) => (
-              <li key={dinner} className="packet" style={{ ...variety(dayVarieties[i]), "--d": i - 3, "--lift": Math.abs(i - 3) } as React.CSSProperties}>
-                <span className="tag">Day</span>
-                <span className="display text-6xl lg:text-7xl xl:text-8xl">{i + 1}</span>
-                <span className="mt-auto text-sm font-bold leading-snug max-lg:sr-only xl:text-base">{dinner}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      {/* How it grows: three packets at stepped heights */}
-      <section className="flex flex-col gap-10">
-        <h2 className="reveal display max-w-3xl text-[clamp(2.75rem,6vw,5rem)]">From profile to plate in one pass.</h2>
-        <ol className="grid gap-4 md:grid-cols-3 md:items-start">
-          {steps.map((st, i) => (
-            <li key={st.title} className={`reveal packet p-6 pt-11 sm:p-8 sm:pt-12 ${st.offset}`} style={variety(st.v)}>
-              <h3 className="display text-3xl sm:text-4xl">{st.title}</h3>
-              <p className="mt-3 max-w-sm leading-relaxed">{st.desc}</p>
-              {i === 0 && (
-                <ul className="mt-6 flex flex-wrap gap-2" aria-label="What we ask">
-                  {inputs.map((f) => (
-                    <li key={f} className="tag rounded-full bg-black/10 px-3 py-1.5">{f}</li>
-                  ))}
-                </ul>
-              )}
-              {i === 1 && (
-                <ol aria-hidden className="mt-6 grid grid-cols-7 gap-1.5">
-                  {weekDays.map((d, n) => (
-                    <li key={n} className={`tag grid aspect-square place-items-center rounded-full ${n === 0 ? "bg-night text-on-night" : "bg-black/10"}`}>
-                      {d}
-                    </li>
-                  ))}
-                </ol>
-              )}
-              {i === 2 && (
-                <ul aria-hidden className="mt-6 space-y-2 text-sm font-bold">
-                  {["Day 1 cooked", "Groceries ticked"].map((t) => (
-                    <li key={t} className="flex items-center gap-2">
-                      <span className="grid size-5 place-items-center rounded-full bg-white text-ink"><Check className="size-3" strokeWidth={3.5} /></span>
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ol>
-      </section>
+        ))}
+      </Story>
 
       <SampleDay />
-
-      {/* Groceries and targets */}
-      <section className="grid gap-4 lg:grid-cols-12">
-        <div className="reveal packet grid items-center gap-10 p-6 pt-12 sm:p-10 sm:pt-14 lg:col-span-7 lg:grid-cols-[1fr_auto]" style={variety("pea")}>
-          <div>
-            <h2 className="display text-[clamp(2.25rem,4vw,3.5rem)]">Your grocery list writes itself.</h2>
-            <p className="mt-3 max-w-sm">Every ingredient across the week, combined into one list you can tick off in the store.</p>
-          </div>
-          <div className="receipt print mx-auto w-full max-w-xs px-6 py-7 text-sm text-ink shadow-[0_24px_40px_-24px_rgb(23_19_31/0.6)]">
-            <p className="tag text-center text-ink-3">Week of groceries</p>
-            <ul className="mt-4 space-y-2 font-medium">
-              {groceries.map((g, i) => (
-                <li key={g} className={`flex items-center gap-2.5 ${i < 2 ? "text-ink-3 line-through" : ""}`}>
-                  <span className={`grid size-4 shrink-0 place-items-center rounded-full border-2 border-ink ${i < 2 ? "bg-ink text-surface" : ""}`}>
-                    {i < 2 && <Check className="size-2.5" strokeWidth={4} />}
-                  </span>
-                  {g}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-4 border-t-2 border-dashed border-line pt-3 text-xs text-ink-3">Sample list: 2 of 24 collected</p>
-          </div>
-        </div>
-
-        <div className="reveal packet p-6 pt-12 sm:p-10 sm:pt-14 lg:col-span-5" style={variety("sky")}>
-          <h2 className="display text-[clamp(2.25rem,4vw,3.5rem)]">Targets from your numbers.</h2>
-          <p className="mt-3 max-w-sm">Not a round-number guess. Your stats go in, a daily target comes out.</p>
-          <dl className="mt-7 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-[14px] bg-surface p-5 text-sm font-medium tabular-nums text-ink">
-            <dt className="text-ink-3">Age</dt><dd>29, male</dd>
-            <dt className="text-ink-3">Weight</dt><dd>72 kg</dd>
-            <dt className="text-ink-3">Height</dt><dd>176 cm</dd>
-            <dt className="text-ink-3">Activity</dt><dd>Moderate</dd>
-            <dt className="text-ink-3">Goal</dt><dd>Lose 0.5 kg/wk</dd>
-            <dt className="col-span-2 my-1 border-t-2 border-dashed border-line" aria-hidden />
-            <dt className="font-bold">Target</dt><dd className="display text-2xl">2,104 kcal/day</dd>
-          </dl>
-        </div>
-      </section>
+      <Calculator />
 
       {/* Questions: native disclosure, answers stay in the HTML for crawlers */}
-      <section className="grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-        <h2 className="reveal display text-[clamp(2.75rem,6vw,5rem)] lg:self-start">Questions, answered.</h2>
-        <div className="divide-y-2 divide-line border-y-2 border-line">
+      <section className="mx-auto w-full max-w-3xl">
+        <h2 className="reveal display h-section">Questions, answered.</h2>
+        <div className="mt-8 divide-y divide-line">
           {faqs.map((f) => (
             <details key={f.q} className="group">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 [&::-webkit-details-marker]:hidden">
-                <h3 className="text-lg font-bold">{f.q}</h3>
-                <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180" />
+                <h3 className="text-lg font-medium">{f.q}</h3>
+                <PlusIcon aria-hidden className="size-5 shrink-0 text-ink-3 transition-transform duration-300 group-open:rotate-45" />
               </summary>
-              <p className="max-w-xl pb-6 leading-relaxed text-ink-2">{f.a}</p>
+              <p className="answer max-w-[65ch] pb-6 leading-relaxed text-ink-2">{f.a}</p>
             </details>
           ))}
         </div>
       </section>
 
-      {/* Closing: a night-coloured packet */}
-      <section
-        className="packet grid gap-10 p-6 pt-14 sm:p-10 sm:pt-16 lg:grid-cols-[1.3fr_1fr] lg:p-14 lg:pt-16"
-        style={{ "--pk": "var(--night)", "--pk-fg": "var(--on-night)" } as React.CSSProperties}
-      >
-        <div className="flex flex-col justify-between gap-10">
-          <h2 className="display text-[clamp(3rem,6vw,5.5rem)]">Stop guessing. Start eating to plan.</h2>
-          <div>
-            <p className="mb-6 max-w-md text-lg opacity-90">Your first plan is free, no credit card needed.</p>
-            <Link href={cta.href} className="btn btn-primary group h-14 px-7 text-base">
-              {cta.label}
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          </div>
-        </div>
-        <dl className="flex flex-col justify-center divide-y-2 divide-white/15 self-center">
+      <section className="reveal flex flex-col items-center rounded-panel bg-accent-soft px-6 py-16 text-center md:py-24">
+        <h2 className="display max-w-2xl text-[clamp(2.25rem,5vw,4rem)]">Know what you&rsquo;re eating this week.</h2>
+        <Link href={cta.href} className="btn btn-primary group mt-8">
+          {cta.label}
+          <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-0.5" />
+        </Link>
+        <ul className="mt-10 flex flex-col gap-x-8 gap-y-3 text-sm text-ink-2 sm:flex-row sm:flex-wrap sm:justify-center">
           {promises.map((p) => (
-            <div key={p.title} className="py-5 first:pt-0 last:pb-0">
-              <dt className="display text-2xl">{p.title}</dt>
-              <dd className="mt-1 opacity-80">{p.desc}</dd>
-            </div>
+            <li key={p} className="flex items-center gap-2">
+              <CheckIcon aria-hidden className="size-4 text-accent" />
+              {p}
+            </li>
           ))}
-        </dl>
+        </ul>
       </section>
     </div>
   );
@@ -330,43 +178,31 @@ function SampleDay() {
   }
 
   return (
-    <section id="sample-day" className="flex scroll-mt-24 flex-col gap-8">
-      <div className="reveal">
-        <h2 className="display max-w-3xl text-[clamp(2.75rem,6vw,5rem)]">One day, four packets.</h2>
-        <p className="mt-4 max-w-xl text-ink-2">Pick a meal to read its back. Mark what you avoid and the planner leaves it out.</p>
-      </div>
+    <section id="sample-day" className="scroll-mt-24">
+      <h2 className="reveal display h-section">Tell it what you avoid.</h2>
+      <p className="mt-4 max-w-md leading-relaxed text-ink-2">Here is a sample day. Mark an allergen and watch the meals change.</p>
 
-      <div className="reveal">
-        <p id="avoid-label" className="field-label">I avoid</p>
-        <div role="group" aria-labelledby="avoid-label" className="flex flex-wrap gap-2">
-          {allergens.map((a) => {
-            const Icon = pictograms[a];
-            return (
-              <button key={a} type="button" className="avoid" aria-pressed={avoid.has(a)} onClick={() => toggle(a)}>
-                <Icon className="size-5" strokeWidth={2} aria-hidden />
-                <span>{a}</span>
-              </button>
-            );
-          })}
-        </div>
-        <p aria-live="polite" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2">
-          <span>
-            {avoid.size === 0
-              ? "Nothing avoided yet. Every sample meal stays."
-              : `${swappedCount} of ${day.length} meals swapped. With your swaps the day is ${sum("kcal")} kcal.`}
-          </span>
-          {avoid.size > 0 && (
-            <button type="button" className="link font-bold text-ink" onClick={() => setAvoid(new Set())}>
-              Clear all
-            </button>
-          )}
-        </p>
+      <div role="group" aria-label="I avoid" className="mt-7 flex flex-wrap gap-2">
+        {allergens.map((a) => (
+          <button key={a} type="button" className="choice" aria-pressed={avoid.has(a)} onClick={() => toggle(a)}>
+            {a}
+          </button>
+        ))}
       </div>
+      <p aria-live="polite" className="mt-4 flex min-h-6 flex-wrap items-center gap-x-4 text-sm tabular-nums text-ink-2">
+        {avoid.size === 0
+          ? `Nothing avoided. The day is ${sum("kcal").toLocaleString("en-US")} kcal.`
+          : `${swappedCount} of ${day.length} meals swapped. The day is now ${sum("kcal").toLocaleString("en-US")} kcal.`}
+        {avoid.size > 0 && (
+          <button type="button" className="link font-medium" onClick={() => setAvoid(new Set())}>Clear all</button>
+        )}
+      </p>
 
-      <div className="reveal grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start">
+      <div className="panel mt-6 grid overflow-clip lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
         <div
-          className="grid grid-cols-2 gap-3 sm:gap-4"
+          className="flex flex-col gap-1 border-b border-line p-2 sm:p-3 lg:border-b-0 lg:border-r"
           role="tablist"
+          aria-orientation="vertical"
           aria-label="Meals in the sample day"
           onKeyDown={(e) => {
             const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
@@ -377,91 +213,56 @@ function SampleDay() {
             e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
           }}
         >
-          {day.map((m, i) => {
-            const swapped = m.swappedFrom !== null;
-            return (
-              <button
-                key={m.type}
-                role="tab"
-                aria-selected={i === idx}
-                aria-controls="sample-meal"
-                tabIndex={i === idx ? 0 : -1}
-                onClick={() => setIdx(i)}
-                style={variety(mealVariety[m.type.toLowerCase()])}
-                className={`packet flex min-h-40 flex-col justify-between gap-3 p-3.5 pt-9 text-left sm:p-4 sm:pt-9 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] sm:min-h-52 ${
-                  i === idx ? "-translate-y-1.5 pb-6 shadow-[inset_0_-10px_0_var(--night)] sm:pb-7" : "hover:-translate-y-1"
-                }`}
-              >
-                <span>
-                  <span className="tag block opacity-80">{m.type}, {m.time}</span>
-                  <span className="mt-1.5 block text-base font-bold leading-snug sm:text-lg">{m.name}</span>
-                  {swapped && <span className="mt-1 block text-xs line-through opacity-75">{m.swappedFrom}</span>}
-                </span>
-                <span className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1.5">
-                  <span className="display text-3xl sm:text-4xl">{m.kcal}<span className="tag ml-1.5 opacity-80">kcal</span></span>
-                  {swapped && <span className="tag rounded-full bg-night px-2.5 py-1 text-on-night">Swapped</span>}
-                </span>
-              </button>
-            );
-          })}
+          {day.map((m, i) => (
+            <button
+              key={m.type}
+              id={`meal-tab-${i}`}
+              role="tab"
+              aria-selected={i === idx}
+              aria-controls="sample-meal"
+              tabIndex={i === idx ? 0 : -1}
+              onClick={() => setIdx(i)}
+              className={`flex flex-1 items-center justify-between gap-4 rounded-xl px-4 py-3.5 text-left transition-colors duration-200 ${
+                i === idx ? "bg-accent-soft" : "hover:bg-sunken"
+              }`}
+            >
+              <span className="min-w-0">
+                <span className="block text-sm text-ink-2">{m.type}, {m.time}</span>
+                <span key={m.name} className="tick mt-0.5 block font-semibold leading-snug">{m.name}</span>
+                {m.swappedFrom && <span className="mt-0.5 block text-sm text-ink-2 line-through">{m.swappedFrom}</span>}
+              </span>
+              <span className="shrink-0 text-sm tabular-nums text-ink-2">{m.kcal} kcal</span>
+            </button>
+          ))}
         </div>
 
-        <div id="sample-meal" role="tabpanel" aria-live="polite" className="min-w-0">
-          <div key={meal.name} className="packet-back flip">
-          <div className="pk-band" style={variety(mealVariety[meal.type.toLowerCase()])}>
-            <span>{meal.type}</span>
-            <span>{meal.time}</span>
-          </div>
-          <div className="p-5 sm:p-7">
-            <h3 className="display text-[clamp(2.25rem,4vw,3.25rem)]">{meal.name}</h3>
-            <p className="mt-3 max-w-md leading-relaxed text-ink-2">{meal.desc}</p>
+        <div id="sample-meal" role="tabpanel" aria-labelledby={`meal-tab-${idx}`} className="min-w-0 p-6 sm:p-9">
+          <div key={meal.name} className="tick">
+            <div className="flex items-start justify-between gap-6">
+              <div>
+                <h3 className="display text-[clamp(1.75rem,3vw,2.5rem)]">{meal.name}</h3>
+                <p className="mt-3 max-w-md leading-relaxed text-ink-2">{meal.desc}</p>
+              </div>
+              <Bloom protein={meal.protein} carbs={meal.carbs} fat={meal.fat} scale={78} className="hidden size-36 shrink-0 sm:block" />
+            </div>
 
-            <dl className="mt-6 grid grid-cols-2 gap-y-4 rounded-[14px] bg-sunken py-3 sm:grid-cols-4 sm:divide-x-2 sm:divide-line">
-              {[
-                ["Calories", `${meal.kcal}`],
-                ["Protein", `${meal.protein} g`],
-                ["Carbs", `${meal.carbs} g`],
-                ["Fat", `${meal.fat} g`],
-              ].map(([k, v]) => (
-                <div key={k} className="min-w-0 px-3">
-                  <dt className="tag text-ink-3">{k}</dt>
-                  <dd className="display mt-1 whitespace-nowrap text-[clamp(1.4rem,4.6vw,2rem)] leading-none">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-2 text-xs tabular-nums text-ink-3">
-              Day total: {sum("kcal")} kcal / {sum("protein")} g protein / {sum("carbs")} g carbs / {sum("fat")} g fat
+            <div className="mt-7 flex flex-wrap items-end gap-x-10 gap-y-4">
+              <p><span className="display text-4xl">{meal.kcal}</span> <span className="text-sm text-ink-2">kcal</span></p>
+              <MacroKey protein={meal.protein} carbs={meal.carbs} fat={meal.fat} className="min-w-60" />
+            </div>
+
+            <h4 className="mt-8 text-sm text-ink-2">Ingredients</h4>
+            <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 font-medium">
+              {meal.ingredients.map((ing) => <li key={ing}>{ing}</li>)}
+            </ul>
+
+            <p className="mt-6 text-sm text-ink-2">
+              {meal.swappedFrom
+                ? `Swapped in because ${meal.swappedFrom} contains ${meal.hit.join(", ").toLowerCase()}.`
+                : meal.contains.length
+                ? `Contains ${meal.contains.join(", ").toLowerCase()}.`
+                : "Contains none of the allergens above."}
             </p>
-
-            <div className="perf mt-5 pt-5">
-              <p className="tag text-ink-3">Ingredients</p>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {meal.ingredients.map((ing) => (
-                  <li key={ing} className="rounded-full bg-sunken px-3 py-1 text-sm font-medium">{ing}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="perf mt-5 pt-5">
-              <p className="tag text-ink-3">Contains</p>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {allergens.map((a) => {
-                  const has = meal.contains.includes(a);
-                  return (
-                    <li key={a} className="contains" data-contains={has}>
-                      {a}
-                      <span className="sr-only">: {has ? "contains" : "free"}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-              {meal.swappedFrom && (
-                <p className="mt-4 font-bold">
-                  Swapped for you: {meal.swappedFrom} has {meal.hit.join(", ").toLowerCase()}.
-                </p>
-              )}
-            </div>
-          </div>
           </div>
         </div>
       </div>

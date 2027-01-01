@@ -1,25 +1,17 @@
 import { NextResponse } from "next/server";
-import { adminDb, getServerUser } from "@/lib/firebase-admin";
-import { FieldValue } from "firebase-admin/firestore";
-import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
+import { auth } from "@clerk/nextjs/server";
+import { getMetrics, listPlans, releaseLock, sql, takeLock, type PlanDay } from "@/lib/db";
+import { SchemaType } from "@google/generative-ai";
 import type { Schema } from "@google/generative-ai";
 import { z } from "zod";
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-
-const mealTypes = ["breakfast", "lunch", "dinner", "snacks"] as const;
-
-const generatedMealSchema = z.object({
-  type: z.enum(mealTypes),
-  name: z.string().trim().min(1),
-  description: z.string().trim().min(1),
-  calories: z.number().int().positive(),
-  protein: z.string().trim().min(1),
-  carbs: z.string().trim().min(1),
-  fat: z.string().trim().min(1),
-  ingredients: z.array(z.string().trim().min(1)).min(1),
-  instructions: z.string().trim().min(1),
-});
+import {
+  calorieTolerance,
+  generatedMealSchema,
+  generateJsonText,
+  mealResponseSchema,
+  mealTypes,
+  sanitizeForPrompt,
+} from "@/lib/planner";
 
 const generatedDaySchema = z
   .object({
@@ -53,26 +45,6 @@ const generatedPlanSchema = z.object({
 
 type GeneratedPlan = z.infer<typeof generatedPlanSchema>;
 
-interface GeneratedMeal {
-  type: string;
-  name: string;
-  description: string;
-  calories: number;
-  protein: string;
-  carbs: string;
-  fat: string;
-  ingredients: string[];
-  instructions: string;
-}
-
-interface ShoppingListItem {
-  user_id: string;
-  plan_id: string;
-  item_name: string;
-  is_checked: boolean;
-  created_at: FirebaseFirestore.FieldValue;
-}
-
 const responseSchema = {
   type: SchemaType.OBJECT,
   properties: {
@@ -85,38 +57,7 @@ const responseSchema = {
           total_calories: { type: SchemaType.INTEGER, format: "int32" },
           meals: {
             type: SchemaType.ARRAY,
-            items: {
-              type: SchemaType.OBJECT,
-              properties: {
-                type: {
-                  type: SchemaType.STRING,
-                  format: "enum",
-                  enum: [...mealTypes],
-                },
-                name: { type: SchemaType.STRING },
-                description: { type: SchemaType.STRING },
-                calories: { type: SchemaType.INTEGER, format: "int32" },
-                protein: { type: SchemaType.STRING },
-                carbs: { type: SchemaType.STRING },
-                fat: { type: SchemaType.STRING },
-                ingredients: {
-                  type: SchemaType.ARRAY,
-                  items: { type: SchemaType.STRING },
-                },
-                instructions: { type: SchemaType.STRING },
-              },
-              required: [
-                "type",
-                "name",
-                "description",
-                "calories",
-                "protein",
-                "carbs",
-                "fat",
-                "ingredients",
-                "instructions",
-              ],
-            },
+            items: mealResponseSchema,
           },
         },
         required: ["day_number", "total_calories", "meals"],
@@ -126,66 +67,21 @@ const responseSchema = {
   required: ["days"],
 } as const as unknown as Schema;
 
-// Helper to sanitize text for LLM prompt
-function sanitizeForPrompt(text: string | null | undefined): string {
-  if (!text) return "None";
-  // Remove potential control characters and excessive whitespace
-  return text
-    .replace(/[\x00-\x1F\x7F-\x9F]/g, "")
-    .trim()
-    .slice(0, 500);
-}
-
-async function generatePlanText(prompt: string): Promise<string> {
-  const model = genAI.getGenerativeModel({
-    model: "gemini-3.5-flash-lite",
-    generationConfig: {
-      responseMimeType: "application/json",
-      responseSchema,
-      temperature: 0.4,
-      topP: 0.9,
-      maxOutputTokens: 65536,
-    },
-  });
-  const result = await model.generateContent(prompt);
-  return result.response.text();
-}
-
 export async function POST() {
-  let generationLock: FirebaseFirestore.DocumentReference | undefined;
+  let lockedUserId: string | undefined;
   try {
-    const user = await getServerUser();
-    if (!user) return new NextResponse("Unauthorized", { status: 401 });
-    const userId = user.uid;
+    const { userId } = await auth();
+    if (!userId) return new NextResponse("Unauthorized", { status: 401 });
 
-    generationLock = adminDb.collection("generationLocks").doc(userId);
-    await adminDb.runTransaction(async (tx) => {
-      const lockSnap = await tx.get(generationLock!);
-      const lockedUntil = lockSnap.data()?.locked_until?.toMillis?.() ?? 0;
-      if (lockedUntil > Date.now()) throw new Error("GENERATION_IN_PROGRESS");
-      tx.set(generationLock!, {
-        user_id: userId,
-        locked_until: new Date(Date.now() + 15 * 60 * 1000),
-      });
-    });
+    if (!(await takeLock(userId))) return new NextResponse("Generation already in progress", { status: 409 });
+    lockedUserId = userId;
 
     // 1. Rate Limiting Check (Simple version: 1 plan per hour)
     // The rate-limit lookup and the metrics read are independent, so they run together
-    const [recentPlansSnap, metricsSnap] = await Promise.all([
-      adminDb
-        .collection("mealPlans")
-        .where("user_id", "==", userId)
-        .orderBy("created_at", "desc")
-        .limit(1)
-        .get(),
-      adminDb.collection("userMetrics").doc(userId).get(),
-    ]);
+    const [[lastPlan], metrics] = await Promise.all([listPlans(userId, 1), getMetrics(userId)]);
 
-    if (!recentPlansSnap.empty) {
-      const lastCreated = recentPlansSnap.docs[0].data().created_at?.toDate?.() ?? new Date(0);
-      const now = new Date();
-      const diffMs = now.getTime() - lastCreated.getTime();
-      const diffMins = Math.floor(diffMs / 60000);
+    if (lastPlan) {
+      const diffMins = Math.floor((Date.now() - new Date(lastPlan.created_at).getTime()) / 60000);
 
       if (diffMins < 60) {
         return new NextResponse(
@@ -198,9 +94,7 @@ export async function POST() {
       }
     }
 
-    // 2. Fetch User Metrics for Personalization
-    const metrics = metricsSnap.data();
-
+    // 2. User metrics drive personalization
     if (!metrics) {
       return new NextResponse(
         "User metrics not found. Please setup your profile.",
@@ -254,7 +148,7 @@ export async function POST() {
       Return only JSON matching the schema.
     `;
 
-    const responseText = await generatePlanText(prompt);
+    const responseText = await generateJsonText(prompt, responseSchema);
     let planData: GeneratedPlan;
 
     try {
@@ -300,7 +194,7 @@ export async function POST() {
       );
     }
 
-    const calorieTolerance = Math.max(150, Math.round(calorieTarget * 0.1));
+    const tolerance = calorieTolerance(calorieTarget);
     const normalizedDays = [] as GeneratedPlan["days"];
 
     for (const day of planData.days) {
@@ -320,7 +214,7 @@ export async function POST() {
 
       const totalCalories = meals.reduce((sum, meal) => sum + meal.calories, 0);
 
-      if (Math.abs(totalCalories - calorieTarget) > calorieTolerance) {
+      if (Math.abs(totalCalories - calorieTarget) > tolerance) {
         return new NextResponse(
           JSON.stringify({
             error: "AI_VALIDATION_ERROR",
@@ -352,97 +246,36 @@ export async function POST() {
 
     planData = { days: normalizedDays };
 
-    // 5. Persistence into Firestore
-    const planRef = adminDb.collection("mealPlans").doc();
-    await planRef.set({
-      user_id: userId,
-      status: "active",
-      start_date: new Date().toISOString().split("T")[0],
-      created_at: FieldValue.serverTimestamp(),
-    });
+    // 5. Persist: archive the old plan and save the new one with its shopping list, all or nothing
+    const planId = crypto.randomUUID();
+    const planDays: PlanDay[] = planData.days.map((day) => ({
+      id: `day-${day.day_number}`,
+      day_number: day.day_number,
+      total_calories: day.total_calories,
+      meals: day.meals.map(({ type, ...meal }) => ({ id: `day-${day.day_number}-${type}`, meal_type: type, ...meal })),
+    }));
+    const ingredients = planDays.flatMap((day) => day.meals.flatMap((meal) => meal.ingredients));
 
-    // Write each day (with its meals embedded) and collect shopping list items
-    const shoppingListItems: ShoppingListItem[] = [];
-    const daysBatch = adminDb.batch();
+    await sql.transaction([
+      sql`update meal_plans set status = 'archived' where user_id = ${userId} and status = 'active'`,
+      sql`
+        insert into meal_plans (id, user_id, status, start_date, plan_days)
+        values (${planId}, ${userId}, 'active', ${new Date().toISOString().split("T")[0]}, ${JSON.stringify(planDays)}::jsonb)`,
+      sql`
+        insert into shopping_items (user_id, plan_id, item_name)
+        select ${userId}::text, ${planId}::uuid, value
+        from jsonb_array_elements_text(${JSON.stringify(ingredients)}::jsonb)`,
+    ]);
 
-    for (const day of planData.days) {
-      const meals = day.meals.map((m: GeneratedMeal) => ({
-        meal_type: m.type,
-        name: m.name,
-        description: m.description,
-        calories: m.calories,
-        protein: m.protein,
-        carbs: m.carbs,
-        fat: m.fat,
-        ingredients: m.ingredients,
-        instructions: m.instructions,
-      }));
-
-      const dayRef = planRef.collection("days").doc();
-      daysBatch.set(dayRef, {
-        day_number: day.day_number,
-        total_calories: day.total_calories,
-        meals,
-      });
-
-      day.meals.forEach((m: GeneratedMeal) => {
-        m.ingredients.forEach((ing: string) => {
-          shoppingListItems.push({
-            user_id: userId,
-            plan_id: planRef.id,
-            item_name: ing,
-            is_checked: false,
-            created_at: FieldValue.serverTimestamp(),
-          });
-        });
-      });
-    }
-
-    try {
-      await daysBatch.commit();
-    } catch (dayError) {
-      console.error("Error saving plan days:", dayError);
-      return new NextResponse("Failed to save meal plan data", { status: 500 });
-    }
-
-    if (shoppingListItems.length > 0) {
-      // Firestore batches cap at 500 writes; chunk to stay safely under that
-      const chunkSize = 400;
-      const commits: Promise<unknown>[] = [];
-      for (let i = 0; i < shoppingListItems.length; i += chunkSize) {
-        const shoppingBatch = adminDb.batch();
-        shoppingListItems.slice(i, i + chunkSize).forEach((item) => {
-          shoppingBatch.set(adminDb.collection("shoppingList").doc(), item);
-        });
-        commits.push(shoppingBatch.commit());
-      }
-      await Promise.all(commits);
-    }
-
-    // Archive only after new plan and shopping list persist successfully.
-    const activePlansSnap = await adminDb
-      .collection("mealPlans")
-      .where("user_id", "==", userId)
-      .where("status", "==", "active")
-      .get();
-    if (!activePlansSnap.empty) {
-      const archiveBatch = adminDb.batch();
-      activePlansSnap.forEach((doc) => {
-        if (doc.id !== planRef.id) archiveBatch.update(doc.ref, { status: "archived" });
-      });
-      await archiveBatch.commit();
-    }
-
-    return NextResponse.json({ success: true, planId: planRef.id });
+    return NextResponse.json({ success: true, planId });
   } catch (error) {
-    if (error instanceof Error && error.message === "GENERATION_IN_PROGRESS") {
-      return new NextResponse("Generation already in progress", { status: 409 });
-    }
     console.error("Generation pipeline failed:", error);
     return new NextResponse("Internal server error during generation", {
       status: 500,
     });
   } finally {
-    if (generationLock) await generationLock.delete().catch(() => {});
+    if (lockedUserId) {
+      await releaseLock(lockedUserId);
+    }
   }
 }

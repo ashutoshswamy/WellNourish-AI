@@ -1,7 +1,7 @@
-import { redirect } from "next/navigation";
-import { adminDb, getServerUser } from "@/lib/firebase-admin";
+import { auth } from "@clerk/nextjs/server";
+import { listPlans, type PlanSummary } from "@/lib/db";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRightIcon } from "@heroicons/react/24/outline";
 import { format } from "date-fns";
 import DeletePlanButton from "@/components/history/DeletePlanButton";
 import SortFilter from "@/components/history/SortFilter";
@@ -21,28 +21,14 @@ export default async function HistoryPage({
 }: {
   searchParams: Promise<{ sort?: string }>;
 }) {
-  const user = await getServerUser();
-  if (!user) redirect("/");
+  const { userId } = await auth.protect();
 
   const ascending = (await searchParams).sort === "asc";
 
-  let plans: { id: string; created_at: string; status: string; title?: string }[] = [];
+  let plans: PlanSummary[] = [];
   try {
-    const snap = await adminDb
-      .collection("mealPlans")
-      .where("user_id", "==", user.uid)
-      .orderBy("created_at", ascending ? "asc" : "desc")
-      .get();
-
-    plans = snap.docs.map((doc) => {
-      const data = doc.data();
-      return {
-        id: doc.id,
-        created_at: data.created_at?.toDate?.().toISOString() ?? new Date().toISOString(),
-        status: data.status,
-        title: data.title,
-      };
-    });
+    plans = await listPlans(userId);
+    if (ascending) plans.reverse();
   } catch (err) {
     console.error("History fetch error:", err);
   }
@@ -51,7 +37,7 @@ export default async function HistoryPage({
     <div className="mx-auto w-full max-w-3xl py-10 md:py-14">
       <header className="rise flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="display text-[clamp(2.75rem,6vw,4.5rem)]">Plan history</h1>
+          <h1 className="display h-page">Plan history</h1>
           <p className="mt-2 text-ink-2">
             {plans.length ? `${plans.length} plan${plans.length === 1 ? "" : "s"} so far.` : "Every plan you generate is kept here."}
           </p>
@@ -64,30 +50,30 @@ export default async function HistoryPage({
       </header>
 
       {plans.length > 0 ? (
-        <ul className="rise card mt-8 divide-y divide-line">
+        <ul className="rise panel mt-8 overflow-clip divide-y divide-line">
           {plans.map((plan) => (
             <li key={plan.id} className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-sunken/60 sm:px-6">
               <Link href={`/plan?id=${plan.id}`} className="group flex min-w-0 flex-1 items-center gap-4">
-                <span className="hidden w-24 shrink-0 font-mono text-sm tabular-nums text-ink-3 sm:block">
+                <span className="hidden w-24 shrink-0 text-sm tabular-nums text-ink-3 sm:block">
                   {format(new Date(plan.created_at), "d MMM yyyy")}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-medium group-hover:underline">{plan.title || "Weekly meal plan"}</span>
-                  <span className="block font-mono text-xs tabular-nums text-ink-3 sm:hidden">
+                  <span className="block font-medium group-hover:underline">Weekly meal plan</span>
+                  <span className="block text-xs tabular-nums text-ink-3 sm:hidden">
                     {format(new Date(plan.created_at), "d MMM yyyy")}
                   </span>
                 </span>
                 {plan.status === "active" && (
-                  <span className="tag shrink-0 rounded-full bg-accent px-3 py-1 text-on-accent">Active</span>
+                  <span className="badge">Active</span>
                 )}
-                <ArrowRight className="size-4 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
+                <ArrowRightIcon className="size-4 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
               </Link>
               <DeletePlanButton planId={plan.id} />
             </li>
           ))}
         </ul>
       ) : (
-        <div className="rise mt-8 rounded-2xl border-2 border-dashed border-line px-6 py-16 text-center">
+        <div className="rise mt-8 rounded-panel bg-sunken px-6 py-16 text-center">
           <h2 className="text-lg font-semibold">No plans yet</h2>
           <p className="mx-auto mt-2 max-w-xs text-ink-2">Generate your first plan from the dashboard and it will show up here.</p>
           <Link href="/dashboard" className="btn btn-primary mt-6">
