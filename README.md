@@ -18,21 +18,6 @@ Live at [wellnourishai.ashutoshswamy.in](https://wellnourishai.ashutoshswamy.in)
 - **Light and dark themes** that follow your system, with a manual toggle
 - **Rate limiting** of one new plan per user per hour
 
-## Setup
-
-1. Create a [Clerk](https://dashboard.clerk.com) app and a [Neon](https://console.neon.tech) database.
-2. Run `schema.sql` in the Neon SQL editor.
-3. Add to `.env.local`:
-
-```
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
-CLERK_SECRET_KEY=
-DATABASE_URL=
-GEMINI_API_KEY=
-```
-
-4. `npm install && npm run dev`
-
 ## Author
 
 **Ashutosh Swamy**
